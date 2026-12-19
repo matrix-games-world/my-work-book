@@ -1,0 +1,313 @@
+name: Import original My Workbook project
+on:
+  workflow_dispatch:
+    inputs:
+      archive:
+        description: ZIP file uploaded to the repository root
+        required: true
+        default: original-project.zip
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Replace repository with the uploaded original project and apply My Workbook fixes
+        env:
+          ARCHIVE_PATH: ${{ inputs.archive }}
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import os, shutil, zipfile, json
+
+          root = Path.cwd()
+          archive = root / os.environ['ARCHIVE_PATH']
+          if not archive.is_file():
+              raise SystemExit(f'ZIP not found: {archive.name}')
+          workflow = root / '.github/workflows/import-original-project.yml'
+          workflow_bytes = workflow.read_bytes()
+          temp_zip = Path('/tmp/my-workbook-original.zip')
+          shutil.copy2(archive, temp_zip)
+
+          with zipfile.ZipFile(temp_zip) as z:
+              for item in z.infolist():
+                  name = Path(item.filename)
+                  if name.is_absolute() or '..' in name.parts:
+                      raise SystemExit('Unsafe ZIP path detected')
+              for child in list(root.iterdir()):
+                  if child.name == '.git':
+                      continue
+                  if child.is_dir():
+                      shutil.rmtree(child)
+                  else:
+                      child.unlink()
+              z.extractall(root)
+
+          workflow.parent.mkdir(parents=True, exist_ok=True)
+          workflow.write_bytes(workflow_bytes)
+          (root / os.environ['ARCHIVE_PATH']).unlink(missing_ok=True)
+
+          def read(path):
+              return (root / path).read_text(encoding='utf-8')
+          def write(path, value):
+              target = root / path
+              target.parent.mkdir(parents=True, exist_ok=True)
+              target.write_text(value, encoding='utf-8')
+
+          # Brand and labels
+          for p in root.rglob('*'):
+              if not p.is_file() or any(x in {'.git', 'node_modules', 'dist'} for x in p.parts):
+                  continue
+              try:
+                  value = p.read_text(encoding='utf-8')
+              except (UnicodeDecodeError, OSError):
+                  continue
+              value = value.replace('نوتتي', 'My Workbook').replace('احسب الثمن', 'احسب إجمالي')
+              p.write_text(value, encoding='utf-8')
+
+          # HTML metadata and base-aware assets for GitHub Pages subpath
+          p = root / 'index.html'
+          s = read('index.html')
+          s = s.replace('<title>My Workbook — ملاحظات وجدول الشغل</title>', '<title>My Workbook — ملاحظات وجدول الشغل</title>')
+          s = s.replace('content="نوتتي"', 'content="My Workbook"')
+          s = s.replace('href="/apple-touch-icon.png"', 'href="%BASE_URL%apple-touch-icon.png"')
+          s = s.replace('href="/icon.svg"', 'href="%BASE_URL%icon.svg"')
+          s = s.replace('src="/src/main.tsx"', 'src="%BASE_URL%src/main.tsx"')
+          write('index.html', s)
+
+          # Name, GitHub Pages base path, PWA identity
+          meta = json.loads(read('metadata.json'))
+          meta['name'] = 'My Workbook — ملاحظات وجدول الشغل'
+          meta['short_name'] = 'My Workbook'
+          write('metadata.json', json.dumps(meta, ensure_ascii=False, indent=2) + '\n')
+          p = root / 'vite.config.ts'
+          s = read('vite.config.ts')
+          s = s.replace('return {\n    plugins:', "return {\n    base: process.env.BUILD_TARGET === 'pages' ? '/my-work-book/' : '/',\n    plugins:")
+          s = s.replace("name: 'نوتتي — ملاحظات وجدول الشغل',", "name: 'My Workbook — ملاحظات وجدول الشغل',")
+          s = s.replace("short_name: 'نوتتي',", "short_name: 'My Workbook',")
+          s = s.replace("id: '/',", "id: process.env.BUILD_TARGET === 'pages' ? '/my-work-book/' : '/',")
+          s = s.replace("start_url: '/',", "start_url: process.env.BUILD_TARGET === 'pages' ? '/my-work-book/' : '/',")
+          s = s.replace("scope: '/',", "scope: process.env.BUILD_TARGET === 'pages' ? '/my-work-book/' : '/',")
+          write('vite.config.ts', s)
+
+          # Piastre input, pound output
+          p = root / 'src/utils/sanitize.ts'
+          s = read('src/utils/sanitize.ts')
+          s = s.replace("return qty * unitPrice;", "// Unit prices are entered in Egyptian piastres; return the row amount in pounds.\n  return (qty * unitPrice) / 100;")
+          s = s.replace("col3Label: 'السعر',", "col3Label: 'السعر (قرش)',")
+          s = s.replace("|| 'السعر').slice(0, LIMITS.TABLE_COL_LABEL_MAX)", "|| 'السعر (قرش)').slice(0, LIMITS.TABLE_COL_LABEL_MAX)")
+          write('src/utils/sanitize.ts', s)
+
+          p = root / 'src/components/SquareWorkTable.tsx'
+          s = read('src/components/SquareWorkTable.tsx')
+          s = s.replace("placeholder=\"السعر\"", "placeholder=\"السعر (قرش)\"")
+          s = s.replace("value={table.col3Label || 'السعر'}", "value={table.col3Label === 'السعر' ? 'السعر (قرش)' : (table.col3Label || 'السعر (قرش)')}")
+          s = s.replace("{table.col3Label || 'السعر'}", "{table.col3Label === 'السعر' ? 'السعر (قرش)' : (table.col3Label || 'السعر (قرش)')}")
+          s = s.replace('placeholder="0"\n                  aria-label={`${table.col3Label', 'placeholder="قرش"\n                  aria-label={`${table.col3Label')
+          s = s.replace('= {formatNumber(rowSubtotal)}', '= {formatNumber(rowSubtotal)} جنيه')
+          s = s.replace('{formatNumber(grandPrice)}', '{formatNumber(grandPrice)} جنيه')
+          s = s.replace('الثمن الكلي للشغل', 'إجمالي الشغل بالجنيه')
+          marker = '      {/* Rows — wraps cleanly with zero horizontal overflow */}'
+          hint = '      <div className="px-3 py-1.5 text-center text-[11px] font-medium text-stone-500 dark:text-stone-400 bg-stone-50/60 dark:bg-[#20201C] border-b border-stone-200/70 dark:border-stone-800">اكتب سعر القطعة بالقروش، والإجمالي سيظهر بالجنيه بعد الضغط على «احسب إجمالي».</div>\n\n'
+          if marker in s and 'اكتب سعر القطعة بالقروش' not in s:
+              s = s.replace(marker, hint + marker)
+          write('src/components/SquareWorkTable.tsx', s)
+
+          p = root / 'src/components/NoteEditor.tsx'
+          s = read('src/components/NoteEditor.tsx')
+          s = s.replace("× سعر ${r.price || '0'} = ${formatNumber(sub)}", "× سعر ${r.price || '0'} قرش = ${formatNumber(sub)} جنيه")
+          s = s.replace("الثمن الكلي للشغل: ${formatNumber(computeTableGrandPrice(t))}", "إجمالي الشغل: ${formatNumber(computeTableGrandPrice(t))} جنيه")
+          write('src/components/NoteEditor.tsx', s)
+
+          # Never ship Firebase settings belonging to another project.
+          (root / 'firebase-applet-config.json').unlink(missing_ok=True)
+          write('src/firebase/config.ts', """import { initializeApp } from 'firebase/app';
+          import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+          import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+          import { type FirestoreErrorInfo, OperationType } from '../types/note';
+
+          const env = import.meta.env;
+          const firebaseConfig = {
+            apiKey: env.VITE_FIREBASE_API_KEY || 'not-configured',
+            authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || 'localhost',
+            projectId: env.VITE_FIREBASE_PROJECT_ID || 'my-workbook-local-only',
+            storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || '',
+            messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
+            appId: env.VITE_FIREBASE_APP_ID || 'local-only',
+          };
+          export const isFirebaseConfigured = Boolean(
+            env.VITE_FIREBASE_API_KEY && env.VITE_FIREBASE_PROJECT_ID && env.VITE_FIREBASE_APP_ID
+          );
+          const app = initializeApp(firebaseConfig);
+          export const db = getFirestore(app);
+          export const auth = getAuth(app);
+          export const googleProvider = new GoogleAuthProvider();
+          googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+          export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null): never {
+            const errInfo: FirestoreErrorInfo = {
+              error: error instanceof Error ? error.message : String(error),
+              authInfo: {
+                userId: auth.currentUser?.uid,
+                email: auth.currentUser?.email,
+                emailVerified: auth.currentUser?.emailVerified,
+                isAnonymous: auth.currentUser?.isAnonymous,
+                tenantId: auth.currentUser?.tenantId,
+                providerInfo: auth.currentUser?.providerData?.map((provider) => ({ providerId: provider.providerId, email: provider.email })) || [],
+              },
+              operationType,
+              path,
+            };
+            console.error('Firestore Error: ', JSON.stringify(errInfo));
+            throw new Error(JSON.stringify(errInfo));
+          }
+
+          export async function testConnection(): Promise<void> {
+            if (!isFirebaseConfigured) return;
+            try {
+              await getDocFromServer(doc(db, 'test', 'connection'));
+            } catch (error) {
+              if (error instanceof Error && error.message.includes('the client is offline')) {
+                console.error('Please check your Firebase configuration.');
+              }
+            }
+          }
+          void testConnection();
+          """.replace(/^          /gm, ''))
+
+          # Local-only mode until the owner supplies their own Firebase project.
+          p = root / 'src/App.tsx'
+          s = read('src/App.tsx')
+          s = s.replace("import { auth, googleProvider } from './firebase/config';", "import { auth, googleProvider, isFirebaseConfigured } from './firebase/config';")
+          s = s.replace("  useEffect(() => {\n    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {", "  useEffect(() => {\n    if (!isFirebaseConfigured) { setUser(null); setAuthReady(true); return; }\n    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {")
+          s = s.replace("  const handleGoogleSignIn = async () => {\n    setAuthError(null);", "  const handleGoogleSignIn = async () => {\n    if (!isFirebaseConfigured) { setAuthError('الحفظ المحلي يعمل على هذا الجهاز. لتفعيل المزامنة بين الأجهزة، أضف إعدادات Firebase الخاصة بك أولاً.'); return; }\n    setAuthError(null);")
+          s = s.replace("const APP_ICON_PATH = '/src/assets/images/app_icon_notaty_1797688329258.jpg';", "const APP_ICON_PATH = `${import.meta.env.BASE_URL}src/assets/images/app_icon_notaty_1797688329258.jpg`;")
+          s = s.replace("سجّل الدخول بحساب Google لمزامنة ملاحظاتك وجداولك تلقائياً بين أجهزتك.", "الملاحظات محفوظة على هذا الجهاز. يمكن تفعيل المزامنة بين الأجهزة لاحقاً بإعداد Firebase الخاص بك.")
+          s = s.replace("                تسجيل الدخول بحساب Google", "                {isFirebaseConfigured ? 'تسجيل الدخول بحساب Google' : 'المزامنة غير مفعّلة'}")
+          s = s.replace("                حفظ بحساب Google", "                {isFirebaseConfigured ? 'حفظ بحساب Google' : 'الحفظ المحلي مفعّل'}")
+          write('src/App.tsx', s)
+
+          # Capacitor and optional Firebase environment
+          package = json.loads(read('package.json'))
+          package['name'] = 'my-workbook'
+          package['version'] = '1.0.0'
+          package['dependencies']['@capacitor/core'] = '^7.4.3'
+          package['dependencies']['@capacitor/android'] = '^7.4.3'
+          package['devDependencies']['@capacitor/cli'] = '^7.4.3'
+          write('package.json', json.dumps(package, ensure_ascii=False, indent=2) + '\n')
+          write('capacitor.config.ts', """import type { CapacitorConfig } from '@capacitor/cli';
+          const config: CapacitorConfig = {
+            appId: 'com.matrixgamesworld.myworkbook',
+            appName: 'My Workbook',
+            webDir: 'dist',
+          };
+          export default config;
+          """.replace(/^          /gm, ''))
+          write('.env.example', """VITE_FIREBASE_API_KEY=
+          VITE_FIREBASE_AUTH_DOMAIN=
+          VITE_FIREBASE_PROJECT_ID=
+          VITE_FIREBASE_STORAGE_BUCKET=
+          VITE_FIREBASE_MESSAGING_SENDER_ID=
+          VITE_FIREBASE_APP_ID=
+          """.replace(/^          /gm, ''))
+          write('README.md', """# My Workbook
+          دفتر ملاحظات عربي بمحرر نصوص غني، وجداول شغل، وقوائم مهام، وبحث وتصنيفات، ووضع ليلي/نهاري، وحفظ تلقائي محلي.
+
+          ## حساب جدول الشغل
+          اكتب سعر القطعة بالقروش (مثال 30)، ثم اضغط «احسب إجمالي». تظهر قيمة كل بند والإجمالي بالجنيه. مثال: 10 قطع × 30 قرش = 3 جنيه.
+
+          ## التشغيل
+          ```bash
+          npm install
+          npm run dev
+          ```
+
+          يعمل الحفظ المحلي دون إعدادات إضافية. المزامنة السحابية اختيارية وتتطلب إعداد Firebase الخاص بمالك التطبيق في ملف .env.
+          """.replace(/^          /gm, ''))
+
+          # GitHub Pages deployment (project subpath)
+          write('.github/workflows/pages.yml', """name: Deploy My Workbook to GitHub Pages
+          on:
+            workflow_dispatch:
+            push:
+              branches: [main]
+          permissions:
+            contents: read
+            pages: write
+            id-token: write
+          concurrency:
+            group: pages
+            cancel-in-progress: true
+          jobs:
+            build:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4
+                - uses: actions/setup-node@v4
+                  with:
+                    node-version: 22
+                - run: npm install
+                - run: npm run build
+                  env:
+                    BUILD_TARGET: pages
+                - uses: actions/upload-pages-artifact@v3
+                  with:
+                    path: dist
+            deploy:
+              environment:
+                name: github-pages
+                url: ${{ steps.deployment.outputs.page_url }}
+              runs-on: ubuntu-latest
+              needs: build
+              steps:
+                - id: deployment
+                  uses: actions/deploy-pages@v4
+          """.replace(/^          /gm, ''))
+
+          write('.github/workflows/android-apk.yml', """name: Build Android APK
+          on:
+            workflow_dispatch:
+            push:
+              branches: [main]
+          permissions:
+            contents: read
+          jobs:
+            build-apk:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4
+                - uses: actions/setup-node@v4
+                  with:
+                    node-version: 22
+                - uses: actions/setup-java@v4
+                  with:
+                    distribution: temurin
+                    java-version: '21'
+                - run: npm install
+                - run: npm run build
+                - run: npx cap add android
+                - run: npx cap sync android
+                - name: Build debug APK
+                  working-directory: android
+                  run: chmod +x gradlew && ./gradlew assembleDebug
+                - uses: actions/upload-artifact@v4
+                  with:
+                    name: My-Workbook-debug-apk
+                    path: android/app/build/outputs/apk/debug/app-debug.apk
+          """.replace(/^          /gm, ''))
+
+          print('Imported and patched the original app source.')
+          PY
+      - name: Commit imported project
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Import original My Workbook app and apply requested improvements"
+          git push
