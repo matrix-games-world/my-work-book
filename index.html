@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<meta name="description" content="دفتر الشغل والحسابات والملاحظات">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+<title>My Work Book</title>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><div class="logo">MW</div><div><b>My Work Book</b><small>دفتر شغلك وحساباتك</small></div></div>
+  <button id="themeBtn" class="icon-btn" aria-label="تغيير المظهر">☼</button>
+</header>
+<main>
+  <section class="welcome">
+    <div><span class="eyebrow">مساحة عملك الشخصية</span><h1>كل شغلك.. في مكان واحد</h1><p>سجّل شغلك ونظّم ملاحظاتك بسهولة.</p></div>
+    <div class="welcome-mark">✦</div>
+  </section>
+  <nav class="tabs" aria-label="الأقسام">
+    <button class="tab active" data-page="work">دفتر الشغل</button>
+    <button class="tab" data-page="notes">الملاحظات</button>
+    <button class="tab" data-page="history">السجل</button>
+  </nav>
+
+  <section id="work" class="page active">
+    <div class="section-head"><div><span class="eyebrow">تسجيل جديد</span><h2>تفاصيل الشغل</h2></div><span class="pill">حساب يدوي</span></div>
+    <div class="panel">
+      <label for="workDate">تاريخ الشغل</label><input id="workDate" type="date">
+      <div class="table-wrap">
+        <table><thead><tr><th>الشغل</th><th>العدد</th><th>سعر الوحدة</th><th></th></tr></thead><tbody id="jobRows"></tbody></table>
+      </div>
+      <button id="addRow" class="secondary full">＋ إضافة شغل</button>
+      <div class="calc-area">
+        <button id="calculate" class="primary full">احسب إجمالي</button>
+        <div id="result" class="result hidden" aria-live="polite">
+          <div class="result-title">إجمالي الحساب</div>
+          <div id="breakdown" class="breakdown"></div>
+          <div class="grand-total"><span>الإجمالي الكلي</span><strong id="grandTotal">0</strong></div>
+          <button id="saveWork" class="secondary full">حفظ الحساب في السجل</button>
+        </div>
+      </div>
+    </div>
+    <p class="hint">لن تظهر أي نتائج إلا بعد الضغط على «احسب إجمالي».</p>
+  </section>
+
+  <section id="notes" class="page">
+    <div class="section-head"><div><span class="eyebrow">أفكارك وملاحظاتك</span><h2>دفتر الملاحظات</h2></div></div>
+    <div class="panel">
+      <label for="noteTitle">عنوان الملاحظة</label><input id="noteTitle" placeholder="مثلاً: ملاحظات اليوم">
+      <label for="noteBody">اكتب ملاحظتك</label><textarea id="noteBody" rows="5" placeholder="اكتب أي حاجة هنا..."></textarea>
+      <div class="row-actions"><button id="addNote" class="primary">حفظ الملاحظة</button><button id="clearNote" class="secondary">مسح الحقول</button></div>
+    </div>
+    <div class="section-head compact"><h3>ملاحظاتك المحفوظة</h3></div>
+    <div id="notesList" class="stack"></div>
+    <div class="panel table-maker">
+      <h3>إنشاء جدول داخل ملاحظاتك</h3>
+      <p class="muted">اكتب عدد الأعمدة والصفوف ثم أنشئ جدولًا قابلًا للتعبئة.</p>
+      <div class="two-inputs"><div><label for="tableCols">الأعمدة</label><input id="tableCols" type="number" min="1" max="6" value="3"></div><div><label for="tableRows">الصفوف</label><input id="tableRows" type="number" min="1" max="12" value="3"></div></div>
+      <button id="makeTable" class="secondary full">إنشاء جدول</button>
+      <div id="customTable" class="table-wrap"></div>
+      <button id="saveTableNote" class="primary full hidden">حفظ الجدول كملاحظة</button>
+    </div>
+  </section>
+
+  <section id="history" class="page">
+    <div class="section-head"><div><span class="eyebrow">أعمالك السابقة</span><h2>سجل الحسابات</h2></div></div>
+    <div id="historyList" class="stack"></div>
+    <button id="clearHistory" class="danger full">مسح سجل الحسابات</button>
+  </section>
+</main>
+<footer>My Work Book <span>•</span> شغلك منظم، وحسابك واضح</footer>
+<script src="app.js"></script>
+</body></html>
