@@ -1,0 +1,47 @@
+name: Validate original My Workbook ZIP
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/validate-original-project.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check archive without changing repository files
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, BadZipFile
+          import json
+          p = Path("original-project.zip")
+          if not p.is_file():
+              raise SystemExit("Expected file original-project.zip was not found at repository root.")
+          print(f"Archive size: {p.stat().st_size} bytes")
+          try:
+              with ZipFile(p) as z:
+                  bad = z.testzip()
+                  if bad:
+                      raise SystemExit(f"Corrupt ZIP member: {bad}")
+                  names = z.namelist()
+                  print(f"ZIP entries: {len(names)}")
+                  print("First 60 paths:")
+                  for name in names[:60]:
+                      print(" -", name)
+                  required = ["package.json", "index.html", "src/App.tsx"]
+                  for item in required:
+                      print(f"CHECK {item}: {'FOUND' if item in names else 'NOT FOUND'}")
+                  if "package.json" in names:
+                      pkg = json.loads(z.read("package.json"))
+                      print("Package name:", pkg.get("name"))
+                      print("Scripts:", json.dumps(pkg.get("scripts", {}), ensure_ascii=False))
+                  if not all(item in names for item in required):
+                      raise SystemExit("ZIP layout does not match the expected project root; no repository files were changed.")
+          except BadZipFile:
+              raise SystemExit("The uploaded file is not a valid ZIP archive.")
+          print("VALIDATION COMPLETE. Repository files were not changed.")
+          PY
