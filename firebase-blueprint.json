@@ -1,0 +1,162 @@
+{
+  "entities": {
+    "Note": {
+      "title": "Note",
+      "description": "A user-owned rich Arabic note supporting custom fonts, colors, checklists, and compact square two-column work/count tables.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the note owner."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Note heading text."
+        },
+        "contentHtml": {
+          "type": "string",
+          "maxLength": 50000,
+          "description": "Sanitized HTML content for rich text formatting."
+        },
+        "plainText": {
+          "type": "string",
+          "maxLength": 20000,
+          "description": "Plain text projection used for search and card previews."
+        },
+        "color": {
+          "type": "string",
+          "enum": ["paper", "sand", "mint", "sky", "rose", "lavender", "sage", "butter", "slate", "peach"],
+          "description": "Note background surface swatch identifier."
+        },
+        "textColor": {
+          "type": "string",
+          "enum": ["ink", "teal", "cobalt", "crimson", "amber", "plum", "forest", "gray"],
+          "description": "Default note text ink identifier."
+        },
+        "fontFamily": {
+          "type": "string",
+          "enum": ["cairo", "tajawal", "amiri", "ibm-plex", "readex", "ruqaa", "kufi", "marhey"],
+          "description": "Selected Arabic font family identifier."
+        },
+        "fontSize": {
+          "type": "string",
+          "enum": ["sm", "base", "lg", "xl"],
+          "description": "Base text size preset."
+        },
+        "textAlign": {
+          "type": "string",
+          "enum": ["right", "center", "left"],
+          "description": "Text alignment preset."
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional short label such as شغل or شخصي."
+        },
+        "isPinned": {
+          "type": "boolean",
+          "description": "Whether the note is pinned to the top."
+        },
+        "isArchived": {
+          "type": "boolean",
+          "description": "Whether the note is archived."
+        },
+        "hasTable": {
+          "type": "boolean",
+          "description": "Whether the note contains at least one work/count table."
+        },
+        "tables": {
+          "type": "array",
+          "description": "Bounded list (max 5) of compact square three-column work/count/price tables (الشغل، العدد، السعر)."
+        },
+        "checklists": {
+          "type": "array",
+          "description": "Bounded list (max 50) of interactive checklist items."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "contentHtml",
+        "plainText",
+        "color",
+        "textColor",
+        "fontFamily",
+        "fontSize",
+        "textAlign",
+        "category",
+        "isPinned",
+        "isArchived",
+        "hasTable",
+        "tables",
+        "checklists",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Per-user display and editor preferences with zero PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"],
+          "description": "UI theme mode."
+        },
+        "viewMode": {
+          "type": "string",
+          "enum": ["grid", "list"],
+          "description": "Notes layout view mode."
+        },
+        "defaultFont": {
+          "type": "string",
+          "enum": ["cairo", "tajawal", "amiri", "ibm-plex", "readex", "ruqaa", "kufi", "marhey"],
+          "description": "Default Arabic font for new notes."
+        },
+        "defaultColor": {
+          "type": "string",
+          "enum": ["paper", "sand", "mint", "sky", "rose", "lavender", "sage", "butter", "slate", "peach"],
+          "description": "Default surface color for new notes."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": ["ownerId", "theme", "viewMode", "defaultFont", "defaultColor", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/Note" },
+      "description": "Private collection of rich Arabic notes and square work/count tables belonging strictly to userId."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "Private display and editor preferences belonging strictly to userId."
+    }
+  }
+}

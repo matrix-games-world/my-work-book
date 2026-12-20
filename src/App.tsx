@@ -1,0 +1,940 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
+import {
+  Cloud,
+  CloudOff,
+  FilePlus2,
+  LayoutGrid,
+  List,
+  LogOut,
+  Moon,
+  Plus,
+  Search,
+  Sun,
+  Table2,
+  X,
+} from 'lucide-react';
+import { NoteCard } from './components/NoteCard';
+import { NoteEditor } from './components/NoteEditor';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { NOTE_COLORS } from './constants/theme';
+import { auth, googleProvider, isFirebaseConfigured } from './firebase/config';
+import {
+  createNoteRemote,
+  deleteNoteRemote,
+  loadPreferencesRemote,
+  savePreferencesRemote,
+  subscribeUserNotes,
+  toggleNoteArchiveRemote,
+  toggleNotePinRemote,
+  updateNoteContentRemote,
+} from './firebase/notesService';
+import {
+  clearLocalNotes,
+  loadLocalNotes,
+  loadLocalPrefs,
+  saveLocalNotes,
+  saveLocalPrefs,
+} from './hooks/useLocalNotes';
+import type {
+  NoteColorId,
+  NoteFilter,
+  NoteItem,
+  UserPreferences,
+} from './types/note';
+import { createDefaultTable, generateSafeId } from './utils/sanitize';
+
+const APP_ICON_PATH = `${import.meta.env.BASE_URL}src/assets/images/app_icon_notaty_1797688329258.jpg`;
+
+export default function App() {
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [notes, setNotes] = useState<NoteItem[]>(() => loadLocalNotes());
+  const [pendingLocalNotes, setPendingLocalNotes] = useState<NoteItem[]>([]);
+  const [prefs, setPrefs] = useState<Omit<UserPreferences, 'ownerId'>>(() =>
+    loadLocalPrefs()
+  );
+
+  const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<NoteFilter>('all');
+  const [colorFilter, setColorFilter] = useState<NoteColorId | 'all'>('all');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [fabOpen, setFabOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'local'>('local');
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [migrating, setMigrating] = useState(false);
+  const [iconFailed, setIconFailed] = useState(false);
+
+  const createdRemoteIdsRef = useRef<Set<string>>(new Set());
+
+  // Sync Tailwind v4 class-based dark mode and Android status bar theme-color
+  useEffect(() => {
+    const root = document.documentElement;
+    if (prefs.theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', prefs.theme === 'dark' ? '#121210' : '#0F766E');
+    }
+    saveLocalPrefs(prefs);
+  }, [prefs]);
+
+  // Auth listener
+  useEffect(() => {
+    if (!isFirebaseConfigured) { setUser(null); setAuthReady(true); return; }
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setAuthReady(true);
+      setAuthError(null);
+      if (currentUser) {
+        const localExisting = loadLocalNotes();
+        if (localExisting.length > 0) {
+          setPendingLocalNotes(localExisting);
+        }
+        setSaveStatus('saved');
+      } else {
+        setNotes(loadLocalNotes());
+        setPendingLocalNotes([]);
+        setSaveStatus('local');
+      }
+    });
+    return unsubscribe;
+  }, []);
+
+  // Load remote notes & preferences when signed in
+  useEffect(() => {
+    if (!authReady || !user) return;
+    const uid = user.uid;
+    setSyncError(null);
+
+    void loadPreferencesRemote(uid)
+      .then((remotePrefs) => {
+        if (remotePrefs) {
+          setPrefs({
+            theme: remotePrefs.theme,
+            viewMode: remotePrefs.viewMode,
+            defaultFont: remotePrefs.defaultFont,
+            defaultColor: remotePrefs.defaultColor,
+          });
+        }
+      })
+      .catch(() => {
+        // Keep local preferences gracefully
+      });
+
+    const unsubscribe = subscribeUserNotes(
+      uid,
+      (remoteNotes) => {
+        remoteNotes.forEach((n) => createdRemoteIdsRef.current.add(n.id));
+        setNotes(remoteNotes);
+      },
+      (err) => {
+        setSyncError(
+          err.message.includes('Quota exceeded')
+            ? 'تم تجاوز الحد اليومي المجاني لقاعدة البيانات.'
+            : 'تعذر مزامنة الملاحظات الآن.'
+        );
+      }
+    );
+
+    return unsubscribe;
+  }, [authReady, user]);
+
+  // Persist local notes when in guest mode
+  useEffect(() => {
+    if (!authReady || user) return;
+    saveLocalNotes(notes);
+  }, [authReady, user, notes]);
+
+  const updatePrefs = (patch: Partial<Omit<UserPreferences, 'ownerId'>>) => {
+    setPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      if (user) {
+        void savePreferencesRemote(user.uid, next).catch(() => {});
+      }
+      return next;
+    });
+  };
+
+  const handleGoogleSignIn = async () => {
+    if (!isFirebaseConfigured) { setAuthError('الحفظ المحلي يعمل على هذا الجهاز. لتفعيل المزامنة بين الأجهزة، أضف إعدادات Firebase الخاصة بك أولاً.'); return; }
+    setAuthError(null);
+    setAccountMenuOpen(false);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch {
+      setAuthError('لم يكتمل تسجيل الدخول. حاول مرة أخرى.');
+    }
+  };
+
+  const handleSignOut = async () => {
+    setAccountMenuOpen(false);
+    setActiveNoteId(null);
+    createdRemoteIdsRef.current.clear();
+    await signOut(auth);
+  };
+
+  const handleMigrateLocalNotes = async () => {
+    if (!user || pendingLocalNotes.length === 0) return;
+    setMigrating(true);
+    try {
+      for (const localNote of pendingLocalNotes) {
+        const cleanId = generateSafeId('note');
+        await createNoteRemote(user.uid, {
+          ...localNote,
+          id: cleanId,
+          ownerId: user.uid,
+        });
+      }
+      clearLocalNotes();
+      setPendingLocalNotes([]);
+    } catch {
+      setSyncError('تعذر نقل بعض الملاحظات المحلية.');
+    } finally {
+      setMigrating(false);
+    }
+  };
+
+  const createNewNote = (withTable: boolean) => {
+    setFabOpen(false);
+    const now = Date.now();
+    const id = generateSafeId('note');
+    const newNote: NoteItem = {
+      id,
+      ownerId: user?.uid ?? 'local',
+      title: '',
+      contentHtml: '',
+      plainText: '',
+      color: prefs.defaultColor,
+      textColor: 'ink',
+      fontFamily: prefs.defaultFont,
+      fontSize: 'base',
+      textAlign: 'right',
+      category: '',
+      isPinned: false,
+      isArchived: false,
+      hasTable: withTable,
+      tables: withTable ? [createDefaultTable('teal')] : [],
+      checklists: [],
+      createdAtMs: now,
+      updatedAtMs: now,
+    };
+
+    setNotes((prev) => [newNote, ...prev]);
+    setActiveNoteId(id);
+
+    if (user) {
+      setSaveStatus('saving');
+      void createNoteRemote(user.uid, newNote)
+        .then(() => {
+          createdRemoteIdsRef.current.add(id);
+          setSaveStatus('saved');
+        })
+        .catch(() => {
+          setSyncError('تعذر إنشاء الملاحظة على السحابة.');
+        });
+    } else {
+      setSaveStatus('local');
+    }
+  };
+
+  const persistNoteUpdate = (updated: NoteItem) => {
+    setNotes((prev) =>
+      prev
+        .map((n) => (n.id === updated.id ? updated : n))
+        .sort((a, b) => {
+          if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+          return b.updatedAtMs - a.updatedAtMs;
+        })
+    );
+
+    if (user) {
+      setSaveStatus('saving');
+      const existsRemote = createdRemoteIdsRef.current.has(updated.id);
+      const op = existsRemote
+        ? updateNoteContentRemote(user.uid, updated)
+        : createNoteRemote(user.uid, updated).then(() => {
+            createdRemoteIdsRef.current.add(updated.id);
+          });
+      void op
+        .then(() => setSaveStatus('saved'))
+        .catch(() => setSyncError('تعذر حفظ التعديلات على السحابة.'));
+    } else {
+      setSaveStatus('local');
+    }
+  };
+
+  const handleTogglePin = (target: NoteItem) => {
+    const nextPinned = !target.isPinned;
+    setNotes((prev) =>
+      prev
+        .map((n) =>
+          n.id === target.id
+            ? { ...n, isPinned: nextPinned, updatedAtMs: Date.now() }
+            : n
+        )
+        .sort((a, b) => {
+          if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+          return b.updatedAtMs - a.updatedAtMs;
+        })
+    );
+
+    if (user && createdRemoteIdsRef.current.has(target.id)) {
+      void toggleNotePinRemote(user.uid, target.id, nextPinned).catch(() =>
+        setSyncError('تعذر تحديث حالة التثبيت.')
+      );
+    }
+  };
+
+  const handleToggleArchive = (target: NoteItem) => {
+    const nextArchived = !target.isArchived;
+    setNotes((prev) =>
+      prev.map((n) =>
+        n.id === target.id
+          ? {
+              ...n,
+              isArchived: nextArchived,
+              isPinned: false,
+              updatedAtMs: Date.now(),
+            }
+          : n
+      )
+    );
+    if (activeNoteId === target.id) {
+      setActiveNoteId(null);
+    }
+
+    if (user && createdRemoteIdsRef.current.has(target.id)) {
+      void toggleNoteArchiveRemote(user.uid, target.id, nextArchived).catch(() =>
+        setSyncError('تعذر أرشفة النوتة.')
+      );
+    }
+  };
+
+  const handleDuplicate = (target: NoteItem) => {
+    const now = Date.now();
+    const id = generateSafeId('note');
+    const copy: NoteItem = {
+      ...target,
+      id,
+      ownerId: user?.uid ?? 'local',
+      title: target.title ? `${target.title} (نسخة)` : 'نسخة',
+      isPinned: false,
+      createdAtMs: now,
+      updatedAtMs: now,
+      tables: target.tables.map((t) => ({
+        ...t,
+        id: generateSafeId('tbl'),
+        rows: t.rows.map((r) => ({ ...r, id: generateSafeId('row') })),
+      })),
+      checklists: target.checklists.map((c) => ({ ...c, id: generateSafeId('chk') })),
+    };
+
+    setNotes((prev) => [copy, ...prev]);
+    setActiveNoteId(id);
+
+    if (user) {
+      setSaveStatus('saving');
+      void createNoteRemote(user.uid, copy)
+        .then(() => {
+          createdRemoteIdsRef.current.add(id);
+          setSaveStatus('saved');
+        })
+        .catch(() => setSyncError('تعذر نسخ النوتة.'));
+    }
+  };
+
+  const confirmDelete = (noteId: string) => {
+    setDeleteTargetId(null);
+    setNotes((prev) => prev.filter((n) => n.id !== noteId));
+    if (activeNoteId === noteId) {
+      setActiveNoteId(null);
+    }
+    if (user && createdRemoteIdsRef.current.has(noteId)) {
+      createdRemoteIdsRef.current.delete(noteId);
+      void deleteNoteRemote(user.uid, noteId).catch(() =>
+        setSyncError('تعذر حذف النوتة من السحابة.')
+      );
+    }
+  };
+
+  const isEmptyNote = (n: NoteItem) =>
+    !n.title.trim() &&
+    !n.plainText.trim() &&
+    n.checklists.length === 0 &&
+    (n.tables.length === 0 ||
+      n.tables.every(
+        (t) => t.rows.every((r) => !r.job.trim() && !r.count.trim())
+      ));
+
+  const handleCloseEditor = (latest: NoteItem) => {
+    setActiveNoteId(null);
+    if (isEmptyNote(latest) && !latest.hasTable) {
+      confirmDelete(latest.id);
+      return;
+    }
+    persistNoteUpdate(latest);
+  };
+
+  const activeNote = useMemo(
+    () => notes.find((n) => n.id === activeNoteId) ?? null,
+    [notes, activeNoteId]
+  );
+
+  const filteredNotes = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return notes.filter((n) => {
+      if (filter === 'archived') {
+        if (!n.isArchived) return false;
+      } else {
+        if (n.isArchived) return false;
+        if (filter === 'pinned' && !n.isPinned) return false;
+        if (filter === 'tables' && !n.hasTable) return false;
+      }
+      if (colorFilter !== 'all' && n.color !== colorFilter) return false;
+      if (!q) return true;
+      const inTitle = n.title.toLowerCase().includes(q);
+      const inText = n.plainText.toLowerCase().includes(q);
+      const inCat = n.category.toLowerCase().includes(q);
+      const inTable = n.tables.some(
+        (t) =>
+          t.title.toLowerCase().includes(q) ||
+          t.rows.some((r) => r.job.toLowerCase().includes(q))
+      );
+      return inTitle || inText || inCat || inTable;
+    });
+  }, [notes, filter, colorFilter, searchQuery]);
+
+  const counts = useMemo(() => {
+    const active = notes.filter((n) => !n.isArchived);
+    return {
+      all: active.length,
+      pinned: active.filter((n) => n.isPinned).length,
+      tables: active.filter((n) => n.hasTable).length,
+      archived: notes.filter((n) => n.isArchived).length,
+    };
+  }, [notes]);
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F7F6F2] dark:bg-[#121210]">
+        <div className="text-sm font-medium text-stone-500 dark:text-stone-400">
+          جاري التحميل...
+        </div>
+      </div>
+    );
+  }
+
+  // Full-screen Android-style Editor View
+  if (activeNote) {
+    return (
+      <>
+        <NoteEditor
+          note={activeNote}
+          saveStatus={saveStatus}
+          onSave={persistNoteUpdate}
+          onTogglePin={handleTogglePin}
+          onToggleArchive={handleToggleArchive}
+          onDuplicate={handleDuplicate}
+          onDelete={(id) => setDeleteTargetId(id)}
+          onBack={handleCloseEditor}
+        />
+        <OfflineIndicator />
+        {deleteTargetId && (
+          <DeleteModal
+            onCancel={() => setDeleteTargetId(null)}
+            onConfirm={() => confirmDelete(deleteTargetId)}
+          />
+        )}
+      </>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F7F6F2] dark:bg-[#121210] text-[#1B1B18] dark:text-[#F2F1EC] flex flex-col">
+      {/* Compact Sticky Top App Bar (56px — stays well below 15% mobile cap) */}
+      <header className="sticky top-0 z-30 h-14 border-b border-stone-200/80 dark:border-stone-800/80 bg-[#F7F6F2]/92 dark:bg-[#121210]/92 backdrop-blur-md pt-safe">
+        <div className="max-w-6xl mx-auto h-full px-3 sm:px-6 flex items-center justify-between gap-2">
+          {/* Brand Wordmark */}
+          <button
+            type="button"
+            onClick={() => {
+              setFilter('all');
+              setColorFilter('all');
+              setSearchQuery('');
+            }}
+            className="flex items-center gap-2.5 min-h-[44px] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 rounded-xl"
+          >
+            <div className="w-8 h-8 rounded-xl overflow-hidden bg-teal-700 flex items-center justify-center shrink-0">
+              {!iconFailed ? (
+                <img
+                  src={APP_ICON_PATH}
+                  alt="شعار My Workbook"
+                  referrerPolicy="no-referrer"
+                  onError={() => setIconFailed(true)}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <Table2 className="w-4 h-4 text-white" />
+              )}
+            </div>
+            <span className="text-lg font-extrabold tracking-tight text-stone-900 dark:text-white">
+              My Workbook
+            </span>
+          </button>
+
+          {/* Compact Utility Actions */}
+          <div className="flex items-center gap-0.5 shrink-0 relative">
+            <PWAInstallButton compact />
+
+            <button
+              type="button"
+              onClick={() => setSearchOpen((prev) => !prev)}
+              aria-label="بحث في الملاحظات"
+              className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl transition-colors ${
+                searchOpen || searchQuery
+                  ? 'text-teal-700 dark:text-teal-400 bg-teal-700/10'
+                  : 'text-stone-600 dark:text-stone-300 hover:bg-stone-200/70 dark:hover:bg-stone-800'
+              }`}
+            >
+              <Search className="w-5 h-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                updatePrefs({ viewMode: prefs.viewMode === 'grid' ? 'list' : 'grid' })
+              }
+              aria-label={prefs.viewMode === 'grid' ? 'عرض كقائمة' : 'عرض كشبكة'}
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/70 dark:hover:bg-stone-800 transition-colors"
+            >
+              {prefs.viewMode === 'grid' ? (
+                <List className="w-5 h-5" />
+              ) : (
+                <LayoutGrid className="w-5 h-5" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                updatePrefs({ theme: prefs.theme === 'dark' ? 'light' : 'dark' })
+              }
+              aria-label={prefs.theme === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي'}
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/70 dark:hover:bg-stone-800 transition-colors"
+            >
+              {prefs.theme === 'dark' ? (
+                <Sun className="w-5 h-5" />
+              ) : (
+                <Moon className="w-5 h-5" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAccountMenuOpen((prev) => !prev)}
+              aria-label={user ? 'حسابك ومزامنة السحابة' : 'تسجيل الدخول للمزامنة'}
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl hover:bg-stone-200/70 dark:hover:bg-stone-800 transition-colors"
+            >
+              {user ? (
+                <Cloud className="w-5 h-5 text-teal-700 dark:text-teal-400" />
+              ) : (
+                <CloudOff className="w-5 h-5 text-stone-500 dark:text-stone-400" />
+              )}
+            </button>
+
+            {accountMenuOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setAccountMenuOpen(false)}
+                />
+                <div className="absolute left-0 top-12 z-50 w-64 rounded-2xl bg-white dark:bg-[#1C1C19] border border-stone-200 dark:border-stone-700 shadow-xl p-4 space-y-3">
+                  {user ? (
+                    <>
+                      <div className="space-y-0.5">
+                        <div className="text-sm font-bold text-stone-900 dark:text-white truncate">
+                          {user.displayName || 'مستخدم My Workbook'}
+                        </div>
+                        <div className="text-xs text-stone-500 dark:text-stone-400 truncate">
+                          {user.email}
+                        </div>
+                        <div className="text-[11px] font-semibold text-teal-700 dark:text-teal-400 pt-1">
+                          المزامنة السحابية مفعّلة
+                        </div>
+                      </div>
+                      <div className="border-t border-stone-200 dark:border-stone-800 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleSignOut()}
+                          className="w-full min-h-[42px] px-3 flex items-center justify-center gap-2 rounded-xl text-sm font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                        >
+                          <LogOut className="w-4 h-4" />
+                          <span>تسجيل الخروج</span>
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="space-y-1">
+                        <div className="text-sm font-bold text-stone-900 dark:text-white">
+                          الحفظ على الجهاز فقط
+                        </div>
+                        <p className="text-xs leading-relaxed text-stone-500 dark:text-stone-400">
+                          الملاحظات محفوظة على هذا الجهاز. يمكن تفعيل المزامنة بين الأجهزة لاحقاً بإعداد Firebase الخاص بك.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleGoogleSignIn()}
+                        className="w-full min-h-[44px] rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold transition-colors"
+                      >
+                        {isFirebaseConfigured ? 'تسجيل الدخول بحساب Google' : 'المزامنة غير مفعّلة'}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content Container */}
+      <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-4 pb-28 space-y-5">
+        {/* Notifications (error or migration offer) */}
+        {(authError || syncError) && (
+          <div className="rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 flex items-center justify-between gap-3 text-xs font-medium text-rose-800 dark:text-rose-200">
+            <span>{authError || syncError}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthError(null);
+                setSyncError(null);
+              }}
+              aria-label="إخفاء"
+              className="shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {user && pendingLocalNotes.length > 0 && (
+          <div className="rounded-2xl border border-teal-200 dark:border-teal-900 bg-teal-50/80 dark:bg-teal-950/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs sm:text-sm font-semibold text-teal-900 dark:text-teal-100">
+              لديك {pendingLocalNotes.length} ملاحظات محفوظة محلياً — هل تريد نقلها لحسابك؟
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={migrating}
+                onClick={() => void handleMigrateLocalNotes()}
+                className="min-h-[38px] px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold disabled:opacity-50"
+              >
+                {migrating ? 'جاري النقل...' : 'نقل للسحابة'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingLocalNotes([])}
+                className="min-h-[38px] px-3 rounded-xl text-xs font-semibold text-stone-600 dark:text-stone-300 hover:bg-black/5 dark:hover:bg-white/10"
+              >
+                لاحقاً
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Inline Expandable Search */}
+        {(searchOpen || searchQuery) && (
+          <div className="relative max-w-xl">
+            <Search className="w-4 h-4 text-stone-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              autoFocus
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="ابحث في العنوان، النص، أو أسماء الشغل..."
+              className="w-full min-h-[46px] rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1C1C19] pr-10 pl-10 text-sm text-stone-900 dark:text-white placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-teal-700"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="مسح البحث"
+                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-stone-400 hover:text-stone-700 absolute left-1.5 top-1/2 -translate-y-1/2"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Interactive Filter Tabs & Color Filter Strip */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div
+            role="tablist"
+            aria-label="تصفية الملاحظات"
+            className="flex items-center gap-1 p-1 rounded-xl bg-stone-200/70 dark:bg-[#1C1C19] overflow-x-auto no-scrollbar"
+          >
+            {(
+              [
+                { id: 'all', label: 'الكل', count: counts.all },
+                { id: 'pinned', label: 'المثبتة', count: counts.pinned },
+                { id: 'tables', label: 'جداول', count: counts.tables },
+                { id: 'archived', label: 'الأرشيف', count: counts.archived },
+              ] as const
+            ).map((tab) => {
+              const active = filter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setFilter(tab.id)}
+                  className={`min-h-[38px] px-3.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+                    active
+                      ? 'bg-white dark:bg-stone-800 text-teal-800 dark:text-teal-300 shadow-xs'
+                      : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {tab.count > 0 && (
+                    <span className="tabular-nums opacity-70">{tab.count}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center justify-between sm:justify-end gap-2">
+            {/* Compact Color Filter Dots */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+              <button
+                type="button"
+                onClick={() => setColorFilter('all')}
+                aria-label="كل الألوان"
+                className={`min-h-[28px] px-2 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                  colorFilter === 'all'
+                    ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900'
+                    : 'text-stone-500 hover:text-stone-900 dark:text-stone-400'
+                }`}
+              >
+                كل الألوان
+              </button>
+              {NOTE_COLORS.slice(0, 7).map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-label={`تصفية بلون ${c.label}`}
+                  title={c.label}
+                  onClick={() =>
+                    setColorFilter((prev) => (prev === c.id ? 'all' : c.id))
+                  }
+                  className={`w-6 h-6 rounded-full border transition-transform shrink-0 ${
+                    colorFilter === c.id
+                      ? 'ring-2 ring-teal-700 dark:ring-teal-400 scale-110 border-white dark:border-stone-900'
+                      : 'border-stone-300 dark:border-stone-600'
+                  }`}
+                  style={{ backgroundColor: c.swatchHex }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Desktop quick action strip + PWA install prompt */}
+        {!user && notes.length === 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200/80 dark:border-stone-800 bg-white dark:bg-[#1C1C19] px-5 py-3.5">
+            <div className="flex items-center gap-2 text-xs sm:text-sm text-stone-600 dark:text-stone-300">
+              <Cloud className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
+              <span>ابدأ فوراً على جهازك، أو سجّل الدخول لحفظ ملاحظاتك على السحابة.</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <PWAInstallButton />
+              <button
+                type="button"
+                onClick={() => void handleGoogleSignIn()}
+                className="min-h-[40px] px-4 rounded-xl border border-teal-700/40 dark:border-teal-400/40 text-teal-800 dark:text-teal-300 text-xs font-bold hover:bg-teal-50 dark:hover:bg-teal-950/50 transition-colors whitespace-nowrap"
+              >
+                {isFirebaseConfigured ? 'حفظ بحساب Google' : 'الحفظ المحلي مفعّل'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Notes Grid / List or Clean Empty State */}
+        {filteredNotes.length === 0 ? (
+          <div className="py-14 sm:py-20 flex flex-col items-center text-center gap-5 px-4">
+            <div className="w-20 h-20 rounded-3xl overflow-hidden bg-teal-700 flex items-center justify-center shadow-sm">
+              {!iconFailed ? (
+                <img
+                  src={APP_ICON_PATH}
+                  alt="تطبيق My Workbook"
+                  referrerPolicy="no-referrer"
+                  onError={() => setIconFailed(true)}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <Table2 className="w-9 h-9 text-white" />
+              )}
+            </div>
+            <div className="space-y-1.5 max-w-sm">
+              <h2 className="text-xl font-bold text-stone-900 dark:text-white">
+                {searchQuery || colorFilter !== 'all'
+                  ? 'لا توجد نتائج مطابقة'
+                  : filter === 'archived'
+                  ? 'الأرشيف فارغ'
+                  : 'مفكرتك جاهزة للكتابة'}
+              </h2>
+              <p className="text-sm text-stone-500 dark:text-stone-400 leading-relaxed">
+                {searchQuery || colorFilter !== 'all'
+                  ? 'جرّب تغيير كلمات البحث أو اختيار لون آخر.'
+                  : 'اكتب ملاحظتك بخطوط وألوان متنوعة، أو افتح جدولاً مربعاً منظماً للشغل والعدد.'}
+              </p>
+            </div>
+
+            {filter !== 'archived' && !searchQuery && colorFilter === 'all' && (
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => createNewNote(false)}
+                  className="min-h-[48px] px-6 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-bold inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+                >
+                  <FilePlus2 className="w-4 h-4" />
+                  <span>نوتة جديدة</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => createNewNote(true)}
+                  className="min-h-[48px] px-6 rounded-2xl bg-white dark:bg-[#1C1C19] border border-stone-300 dark:border-stone-700 hover:border-teal-700 text-stone-900 dark:text-white text-sm font-bold inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+                >
+                  <Table2 className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+                  <span>جدول شغل وعدد</span>
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div
+            className={
+              prefs.viewMode === 'list'
+                ? 'flex flex-col gap-3 max-w-2xl mx-auto'
+                : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-start'
+            }
+          >
+            {filteredNotes.map((note) => (
+              <NoteCard
+                key={note.id}
+                note={note}
+                onOpen={(n) => setActiveNoteId(n.id)}
+                onTogglePin={handleTogglePin}
+              />
+            ))}
+          </div>
+        )}
+      </main>
+
+      {/* Thumb-Zone Floating Action Button (Speed Dial: Note / Square Table) */}
+      <div className="fixed bottom-5 left-5 sm:bottom-7 sm:left-7 z-40 flex flex-col items-start gap-2.5 pb-safe">
+        {fabOpen && (
+          <>
+            <div
+              className="fixed inset-0 -z-10 bg-black/25 dark:bg-black/50 backdrop-blur-[1px]"
+              onClick={() => setFabOpen(false)}
+            />
+            <button
+              type="button"
+              onClick={() => createNewNote(true)}
+              className="min-h-[46px] px-4 rounded-2xl bg-white dark:bg-[#1E1E1A] border border-stone-200 dark:border-stone-700 shadow-lg text-sm font-bold text-stone-900 dark:text-white inline-flex items-center gap-2.5 active:scale-95 transition-transform whitespace-nowrap"
+            >
+              <Table2 className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+              <span>جدول شغل وعدد</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => createNewNote(false)}
+              className="min-h-[46px] px-4 rounded-2xl bg-white dark:bg-[#1E1E1A] border border-stone-200 dark:border-stone-700 shadow-lg text-sm font-bold text-stone-900 dark:text-white inline-flex items-center gap-2.5 active:scale-95 transition-transform whitespace-nowrap"
+            >
+              <FilePlus2 className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+              <span>نوتة جديدة</span>
+            </button>
+          </>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setFabOpen((prev) => !prev)}
+          aria-label={fabOpen ? 'إغلاق قائمة الإضافة' : 'إضافة نوتة أو جدول'}
+          className="h-14 w-14 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white shadow-lg shadow-teal-900/20 inline-flex items-center justify-center active:scale-95 transition-all"
+        >
+          <Plus
+            className={`w-6 h-6 transition-transform duration-200 ${
+              fabOpen ? 'rotate-45' : ''
+            }`}
+          />
+        </button>
+      </div>
+
+      <OfflineIndicator />
+
+      {deleteTargetId && (
+        <DeleteModal
+          onCancel={() => setDeleteTargetId(null)}
+          onConfirm={() => confirmDelete(deleteTargetId)}
+        />
+      )}
+    </div>
+  );
+}
+
+function DeleteModal({
+  onCancel,
+  onConfirm,
+}: {
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+      <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#1C1C19] border border-stone-200 dark:border-stone-800 p-6 space-y-4">
+        <h3 className="text-base font-bold text-stone-900 dark:text-white">
+          هل تريد حذف هذه النوتة؟
+        </h3>
+        <p className="text-sm text-stone-500 dark:text-stone-400">
+          سيتم حذف النوتة وما بداخلها من نصوص وجداول نهائياً.
+        </p>
+        <div className="flex items-center gap-2 pt-1">
+          <button
+            type="button"
+            onClick={onConfirm}
+            className="flex-1 min-h-[44px] rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold transition-colors"
+          >
+            نعم، احذف
+          </button>
+          <button
+            type="button"
+            onClick={onCancel}
+            className="flex-1 min-h-[44px] rounded-xl border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-200 text-sm font-semibold hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+          >
+            إلغاء
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

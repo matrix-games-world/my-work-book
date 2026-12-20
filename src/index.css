@@ -1,0 +1,79 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html,
+  body {
+    font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  [role='button'],
+  input,
+  textarea,
+  select {
+    font-family: inherit;
+  }
+}
+
+/* Safe area padding helpers for standalone Android / iOS PWAs */
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.75rem);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Rich editor typography rules inside contentEditable */
+.note-editor-body {
+  outline: none;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+  min-height: 180px;
+  line-height: 1.85;
+}
+
+.note-editor-body:empty::before {
+  content: attr(data-placeholder);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.note-editor-body ul {
+  list-style-type: disc;
+  padding-inline-start: 1.5rem;
+  margin: 0.4rem 0;
+}
+
+.note-editor-body ol {
+  list-style-type: decimal;
+  padding-inline-start: 1.5rem;
+  margin: 0.4rem 0;
+}
+
+.note-editor-body li {
+  margin: 0.15rem 0;
+}
+
+/* Hide scrollbars cleanly inside horizontal toolbar strip */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

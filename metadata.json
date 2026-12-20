@@ -1,0 +1,9 @@
+{
+  "name": "My Workbook — ملاحظات وجدول الشغل",
+  "description": "تطبيق ملاحظات عربي قابل للتثبيت على أندرويد مع تنسيق كامل للخطوط والألوان وجدول مربع مدمج للشغل والعدد بدون تمرير أفقي.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ],
+  "short_name": "My Workbook"
+}

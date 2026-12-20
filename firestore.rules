@@ -1,0 +1,208 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened global primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwnerPath(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidColor(val) {
+      return val is string && val in ['paper', 'sand', 'mint', 'sky', 'rose', 'lavender', 'sage', 'butter', 'slate', 'peach'];
+    }
+
+    function isValidTextColor(val) {
+      return val is string && val in ['ink', 'teal', 'cobalt', 'crimson', 'amber', 'plum', 'forest', 'gray'];
+    }
+
+    function isValidFont(val) {
+      return val is string && val in ['cairo', 'tajawal', 'amiri', 'ibm-plex', 'readex', 'ruqaa', 'kufi', 'marhey'];
+    }
+
+    function isValidFontSize(val) {
+      return val is string && val in ['sm', 'base', 'lg', 'xl'];
+    }
+
+    function isValidAlign(val) {
+      return val is string && val in ['right', 'center', 'left'];
+    }
+
+    function isValidTableRowSample(rows) {
+      return rows is list && rows.size() <= 30 && (
+        rows.size() == 0 || (
+          rows[0] is map &&
+          rows[0].keys().hasAll(['id', 'job', 'count', 'price']) &&
+          rows[0].keys().hasOnly(['id', 'job', 'count', 'price']) &&
+          isValidId(rows[0].id) &&
+          rows[0].job is string && rows[0].job.size() <= 120 &&
+          rows[0].count is string && rows[0].count.size() <= 32 &&
+          rows[0].price is string && rows[0].price.size() <= 32
+        )
+      );
+    }
+
+    function isValidTables(tables) {
+      return tables is list && tables.size() <= 5 && (
+        tables.size() == 0 || (
+          tables[0] is map &&
+          tables[0].keys().hasAll(['id', 'title', 'col1Label', 'col2Label', 'col3Label', 'showTotal', 'accent', 'rows']) &&
+          tables[0].keys().hasOnly(['id', 'title', 'col1Label', 'col2Label', 'col3Label', 'showTotal', 'accent', 'rows']) &&
+          isValidId(tables[0].id) &&
+          tables[0].title is string && tables[0].title.size() <= 80 &&
+          tables[0].col1Label is string && tables[0].col1Label.size() <= 40 &&
+          tables[0].col2Label is string && tables[0].col2Label.size() <= 40 &&
+          tables[0].col3Label is string && tables[0].col3Label.size() <= 40 &&
+          tables[0].showTotal is bool &&
+          tables[0].accent is string && tables[0].accent in ['teal', 'slate', 'amber', 'rose', 'indigo', 'emerald'] &&
+          isValidTableRowSample(tables[0].rows)
+        )
+      );
+    }
+
+    function isValidChecklists(items) {
+      return items is list && items.size() <= 50 && (
+        items.size() == 0 || (
+          items[0] is map &&
+          items[0].keys().hasAll(['id', 'text', 'checked']) &&
+          items[0].keys().hasOnly(['id', 'text', 'checked']) &&
+          isValidId(items[0].id) &&
+          items[0].text is string && items[0].text.size() <= 240 &&
+          items[0].checked is bool
+        )
+      );
+    }
+
+    function isValidNote(data, userId) {
+      return data.ownerId is string &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.title is string && data.title.size() <= 200 &&
+        data.contentHtml is string && data.contentHtml.size() <= 50000 &&
+        data.plainText is string && data.plainText.size() <= 20000 &&
+        isValidColor(data.color) &&
+        isValidTextColor(data.textColor) &&
+        isValidFont(data.fontFamily) &&
+        isValidFontSize(data.fontSize) &&
+        isValidAlign(data.textAlign) &&
+        data.category is string && data.category.size() <= 40 &&
+        data.isPinned is bool &&
+        data.isArchived is bool &&
+        data.hasTable is bool &&
+        isValidTables(data.tables) &&
+        isValidChecklists(data.checklists) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.ownerId is string &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.theme is string && data.theme in ['light', 'dark'] &&
+        data.viewMode is string && data.viewMode in ['grid', 'list'] &&
+        isValidFont(data.defaultFont) &&
+        isValidColor(data.defaultColor) &&
+        data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/notes/{noteId} {
+      allow get: if isOwnerPath(userId) && isValidId(userId) && isValidId(noteId) && existing().ownerId == request.auth.uid;
+      allow list: if isOwnerPath(userId) && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isValidId(noteId) &&
+        userId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'ownerId', 'title', 'contentHtml', 'plainText', 'color', 'textColor',
+          'fontFamily', 'fontSize', 'textAlign', 'category', 'isPinned',
+          'isArchived', 'hasTable', 'tables', 'checklists', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'title', 'contentHtml', 'plainText', 'color', 'textColor',
+          'fontFamily', 'fontSize', 'textAlign', 'category', 'isPinned',
+          'isArchived', 'hasTable', 'tables', 'checklists', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidNote(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidNote(incoming(), userId) &&
+        isValidId(userId) &&
+        isValidId(noteId) &&
+        userId == request.auth.uid &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action: Edit note content, tables, checklists, and style
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'contentHtml', 'plainText', 'color', 'textColor',
+            'fontFamily', 'fontSize', 'textAlign', 'category', 'hasTable',
+            'tables', 'checklists', 'updatedAt'
+          ]) ||
+          // Action: Toggle pin
+          incoming().diff(existing()).affectedKeys().hasOnly(['isPinned', 'updatedAt']) ||
+          // Action: Toggle archive
+          incoming().diff(existing()).affectedKeys().hasOnly(['isArchived', 'isPinned', 'updatedAt']) ||
+          // Action: Quick color change
+          incoming().diff(existing()).affectedKeys().hasOnly(['color', 'updatedAt'])
+        );
+
+      allow delete: if isVerified() && isValidId(userId) && isValidId(noteId) && userId == request.auth.uid && existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/preferences/{prefId} {
+      allow get: if isOwnerPath(userId) && isValidId(userId) && isValidId(prefId) && existing().ownerId == request.auth.uid;
+      allow list: if isOwnerPath(userId) && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isValidId(prefId) &&
+        userId == request.auth.uid &&
+        incoming().keys().hasAll(['ownerId', 'theme', 'viewMode', 'defaultFont', 'defaultColor', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'theme', 'viewMode', 'defaultFont', 'defaultColor', 'updatedAt']) &&
+        isValidPreferences(incoming(), userId) &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidPreferences(incoming(), userId) &&
+        isValidId(userId) &&
+        isValidId(prefId) &&
+        userId == request.auth.uid &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'viewMode', 'defaultFont', 'defaultColor', 'updatedAt']);
+
+      allow delete: if isVerified() && isValidId(userId) && isValidId(prefId) && userId == request.auth.uid && existing().ownerId == request.auth.uid;
+    }
+  }
+}
