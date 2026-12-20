@@ -51,7 +51,7 @@ jobs:
 
           workflow.parent.mkdir(parents=True, exist_ok=True)
           workflow.write_bytes(workflow_bytes)
-          (root / os.environ['ARCHIVE_PATH']).unlink(missing_ok=True)
+          # Keep the uploaded ZIP in the repository as the untouched original backup.
 
           def read(path):
               return (root / path).read_text(encoding='utf-8')
