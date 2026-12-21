@@ -198,10 +198,25 @@ jobs:
           if import_line not in code:
               code = code.replace("\n", "\n" + import_line + "\n", 1)
           if "registerPlugin(ApkInstallerPlugin.class);" not in code:
-              if "super.onCreate(savedInstanceState);" not in code:
-                  raise SystemExit("Could not find MainActivity onCreate")
-              code = code.replace("super.onCreate(savedInstanceState);",
-                                  "registerPlugin(ApkInstallerPlugin.class);\n        super.onCreate(savedInstanceState);", 1)
+              if "super.onCreate(savedInstanceState);" in code:
+                  code = code.replace(
+                      "super.onCreate(savedInstanceState);",
+                      "registerPlugin(ApkInstallerPlugin.class);\\n        super.onCreate(savedInstanceState);", 1)
+              else:
+                  import re
+                  if "import android.os.Bundle;" not in code:
+                      code = re.sub(r"(package [^;]+;)", r"\\1\\n\\nimport android.os.Bundle;", code, count=1)
+                  method = """
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(ApkInstallerPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          """
+                  code = re.sub(r"(public class MainActivity extends BridgeActivity\\s*\\{)",
+                                r"\\1\\n" + method, code, count=1)
+                  if "registerPlugin(ApkInstallerPlugin.class);" not in code:
+                      raise SystemExit("Could not register native APK installer in MainActivity")
           main.write_text(code)
           PY
       - name: Set Android app version
