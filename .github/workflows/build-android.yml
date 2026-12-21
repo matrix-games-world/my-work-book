@@ -472,7 +472,7 @@ jobs:
                                                   received += count;
                                                   if (total > 0 && received % (1024 * 1024) < buffer.length) {
                                                       JSObject progress = new JSObject();
-                                                      progress.put("progress", Math.min(99, (int) (received * 100 / total)));
+                                                      progress.put("progress", Math.min(95, (int) (received * 100 / total)));
                                                       notifyListeners("modelDownloadProgress", progress);
                                                   }
                                               }
@@ -482,8 +482,12 @@ jobs:
                                   zip.closeEntry();
                               }
                           }
+                          JSObject extractionComplete = new JSObject();
+                          extractionComplete.put("progress", 98);
+                          notifyListeners("modelDownloadProgress", extractionComplete);
                           if (!new File(temp, "am/final.mdl").isFile()
                               || !new File(temp, "conf/mfcc.conf").isFile()
+                              || !new File(temp, "graph/HCLG.fst").isFile()
                               || !new File(temp, "graph/words.txt").isFile()) {
                               throw new Exception("ملف المحرك الذي تم تنزيله غير مكتمل أو غير متوافق");
                           }
@@ -599,8 +603,7 @@ jobs:
                   File root = modelDirectory();
                   return new File(root, "am/final.mdl").isFile()
                       && new File(root, "conf/mfcc.conf").isFile()
-                      && new File(root, "graph/Gr.fst").isFile()
-                      && new File(root, "graph/HCLr.fst").isFile()
+                      && new File(root, "graph/HCLG.fst").isFile()
                       && new File(root, "graph/words.txt").isFile();
               }
 
