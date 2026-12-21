@@ -178,12 +178,13 @@ export const RichToolbar: React.FC<RichToolbarProps> = ({
           {openDrawer === 'paper' && (
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 pb-1">
               {([
+                { id: 'ruled', label: 'دفتر عادي' },
+                { id: 'wide', label: 'سطر واسع' },
+                { id: 'soft', label: 'خطوط هادئة' },
+                { id: 'double', label: 'خط مزدوج' },
+                { id: 'margin', label: 'هامش جانبي' },
+                { id: 'ledger', label: 'دفتر حسابات' },
                 { id: 'plain', label: 'سادة' },
-                { id: 'ruled', label: 'مسطّرة' },
-                { id: 'classic', label: 'كلاسيك' },
-                { id: 'grid', label: 'مربعات' },
-                { id: 'dots', label: 'منقّطة' },
-                { id: 'modern', label: 'حديثة' },
               ] as { id: PaperStyleId; label: string }[]).map((style) => (
                 <button
                   key={style.id}
