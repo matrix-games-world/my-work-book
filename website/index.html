@@ -59,13 +59,32 @@ footer{background:#102b27;color:#d7e8e2;padding:28px 0;font-size:12px}.foot{disp
 #starPicker .star-btn:hover{color:#d7a32b}
 @media(max-width:600px){#starPicker{gap:5px;min-height:70px;justify-content:space-between}#starPicker .star-btn{flex-basis:52px;width:52px;min-width:52px;height:62px;font-size:51px}}
 
+
+/* Website account access */
+.account-btn{border:0;background:#087e70;color:#fff;padding:10px 16px;border-radius:13px;font:inherit;font-weight:800;cursor:pointer}
+.auth-backdrop{position:fixed;inset:0;z-index:1000;background:#071b18a8;display:none;align-items:center;justify-content:center;padding:18px}
+.auth-backdrop.open{display:flex}
+.auth-panel{width:min(440px,100%);max-height:90vh;overflow:auto;background:#fff;color:#10211e;border-radius:24px;padding:24px;box-shadow:0 25px 70px #0005;position:relative}
+.auth-close{position:absolute;left:16px;top:13px;border:0;background:#eef5f1;border-radius:50%;width:36px;height:36px;font-size:22px;cursor:pointer}
+.auth-panel h2{margin:4px 0 7px;font-size:24px}.auth-panel p{color:#61716d;font-size:13px;margin:0 0 17px}
+.auth-panel label{display:block;font-size:13px;font-weight:800;margin:12px 0 6px}
+.auth-panel input{width:100%;padding:12px 13px;border:1px solid #dce8e1;border-radius:12px;font:inherit;outline:none}
+.auth-panel input:focus{border-color:#087e70;box-shadow:0 0 0 3px #087e7018}
+.auth-action{width:100%;padding:12px;border:0;border-radius:12px;background:#087e70;color:white;font:inherit;font-weight:800;margin-top:14px;cursor:pointer}
+.auth-google{background:#fff;color:#17352e;border:1px solid #dce8e1}
+.auth-switch{display:flex;gap:8px;margin:12px 0}.auth-switch button{flex:1;padding:9px;border:1px solid #dce8e1;border-radius:10px;background:#f6faf7;color:#24433a;font:inherit;font-weight:800;cursor:pointer}
+.auth-switch button.active{background:#e2f5ed;border-color:#087e70;color:#087e70}
+.auth-message{min-height:22px;margin-top:12px!important;color:#087e70!important}
+.auth-user{background:#f4f8f5;border:1px solid #e2ebe6;border-radius:14px;padding:14px;margin:16px 0;overflow-wrap:anywhere}
+@media(max-width:760px){.account-btn{padding:8px 12px;font-size:12px}.auth-panel{padding:20px}}
+
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
 <a class="brand" href="#"><span class="logo"><img src="./my-workbook-logo.svg?v=2" alt="شعار My Workbook"></span><span>MY WORKBOOK</span></a>
-<nav class="nav"><a href="#features">المميزات</a><a href="#about">عن التطبيق</a><a class="navbtn" href="#download">تحميل التطبيق ↓</a></nav>
+<nav class="nav"><a href="#features">المميزات</a><a href="#about">عن التطبيق</a><a class="navbtn" href="#download">تحميل التطبيق ↓</a><button class="account-btn" id="accountButton" type="button">تسجيل الدخول</button></nav>
 </header>
 <main>
 <div class="hero" id="about">
@@ -137,6 +156,28 @@ footer{background:#102b27;color:#d7e8e2;padding:28px 0;font-size:12px}.foot{disp
 </main>
 </div>
 <footer><div class="wrap foot"><strong>MY WORKBOOK</strong><span>دفتر شغلك وملاحظاتك في مكان واحد.</span><span>© <span id="year"></span> My Workbook</span></div></footer>
+
+<div class="auth-backdrop" id="authBackdrop" aria-hidden="true">
+ <section class="auth-panel" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <button class="auth-close" id="authClose" type="button" aria-label="إغلاق">×</button>
+  <h2 id="authTitle">أهلاً بيك في My Workbook</h2>
+  <p id="authSubtitle">سجّل دخولك لحسابك أو أنشئ حساب جديد.</p>
+  <div id="authLoggedOut">
+   <div class="auth-switch"><button type="button" id="authLoginTab" class="active">تسجيل الدخول</button><button type="button" id="authRegisterTab">إنشاء حساب</button></div>
+   <form id="authForm">
+    <label for="authEmail">البريد الإلكتروني</label><input id="authEmail" type="email" autocomplete="email" required placeholder="name@example.com">
+    <label for="authPassword">كلمة المرور</label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="6 أحرف على الأقل">
+    <label id="authNameLabel" for="authName" hidden>الاسم</label><input id="authName" autocomplete="name" hidden placeholder="اسمك">
+    <button class="auth-action" id="authSubmit" type="submit">تسجيل الدخول</button>
+   </form>
+   <button class="auth-action auth-google" id="googleLogin" type="button">🌐 المتابعة باستخدام Google</button>
+   <button type="button" id="forgotPassword" style="border:0;background:transparent;color:#087e70;font:inherit;font-size:13px;font-weight:800;margin-top:12px;cursor:pointer">نسيت كلمة المرور؟</button>
+  </div>
+  <div id="authLoggedIn" hidden><div class="auth-user" id="authUserInfo"></div><button class="auth-action" id="authLogout" type="button">تسجيل الخروج</button></div>
+  <p class="auth-message" id="authMessage" aria-live="polite"></p>
+ </section>
+</div>
+
 <script>
 document.getElementById('year').textContent=new Date().getFullYear();
 (async function(){
@@ -162,11 +203,39 @@ document.getElementById('year').textContent=new Date().getFullYear();
 
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
-import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import { getAuth, signInAnonymously, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged, updateProfile } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import { getFirestore, collection, doc, setDoc, addDoc, serverTimestamp, onSnapshot, query, orderBy, limit, writeBatch } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyCs1sQr-7xXU8N29I8C8SEfx3uEeiWuK_8',authDomain:'my-workbook-cb8db.firebaseapp.com',projectId:'my-workbook-cb8db',storageBucket:'my-workbook-cb8db.firebasestorage.app',messagingSenderId:'121057635125',appId:'1:121057635125:web:d20b6371801d1a4bbfba7c'},'public-reviews');
 const auth=getAuth(app),db=getFirestore(app);
+
 const $=id=>document.getElementById(id);
+const googleProvider=new GoogleAuthProvider();
+googleProvider.setCustomParameters({prompt:'select_account'});
+let authMode='login';
+const backdrop=$('authBackdrop'),accountButton=$('accountButton'),authMessage=$('authMessage');
+function showAuth(){backdrop.classList.add('open');backdrop.setAttribute('aria-hidden','false');authMessage.textContent='';}
+function hideAuth(){backdrop.classList.remove('open');backdrop.setAttribute('aria-hidden','true');}
+function setAuthMode(mode){authMode=mode;const registering=mode==='register';$('authLoginTab').classList.toggle('active',!registering);$('authRegisterTab').classList.toggle('active',registering);$('authSubmit').textContent=registering?'إنشاء الحساب':'تسجيل الدخول';$('authNameLabel').hidden=!registering;$('authName').hidden=!registering;$('authName').required=registering;$('authPassword').autocomplete=registering?'new-password':'current-password';$('authTitle').textContent=registering?'إنشاء حساب جديد':'تسجيل الدخول';authMessage.textContent='';}
+accountButton.addEventListener('click',showAuth);
+$('authClose').addEventListener('click',hideAuth);
+backdrop.addEventListener('click',e=>{if(e.target===backdrop)hideAuth();});
+$('authLoginTab').addEventListener('click',()=>setAuthMode('login'));
+$('authRegisterTab').addEventListener('click',()=>setAuthMode('register'));
+onAuthStateChanged(auth,user=>{
+ if(user&&!user.isAnonymous){accountButton.textContent=user.displayName||'حسابي';$('authLoggedOut').hidden=true;$('authLoggedIn').hidden=false;$('authUserInfo').textContent=(user.displayName?user.displayName+' — ':'')+(user.email||'تم تسجيل الدخول');}
+ else{accountButton.textContent='تسجيل الدخول';$('authLoggedOut').hidden=false;$('authLoggedIn').hidden=true;}
+});
+$('authForm').addEventListener('submit',async e=>{
+ e.preventDefault();const email=$('authEmail').value.trim(),password=$('authPassword').value,name=$('authName').value.trim(),submit=$('authSubmit');submit.disabled=true;authMessage.textContent='جاري التنفيذ…';
+ try{
+  if(authMode==='register'){const result=await createUserWithEmailAndPassword(auth,email,password);if(name)await updateProfile(result.user,{displayName:name});authMessage.textContent='تم إنشاء حسابك بنجاح.';}
+  else{await signInWithEmailAndPassword(auth,email,password);authMessage.textContent='تم تسجيل الدخول بنجاح.';}
+ }catch(err){const code=err?.code||'';const messages={'auth/email-already-in-use':'البريد الإلكتروني مسجل بالفعل. جرّب تسجيل الدخول.','auth/invalid-email':'البريد الإلكتروني غير صحيح.','auth/weak-password':'كلمة المرور ضعيفة؛ استخدم 6 أحرف على الأقل.','auth/invalid-credential':'البريد الإلكتروني أو كلمة المرور غير صحيحة.','auth/user-not-found':'لا يوجد حساب بهذا البريد.','auth/wrong-password':'كلمة المرور غير صحيحة.','auth/operation-not-allowed':'تسجيل البريد وكلمة المرور غير مفعّل في Firebase.','auth/unauthorized-domain':'أضف نطاق الموقع إلى Authorized domains في Firebase.','auth/popup-closed-by-user':'تم إغلاق نافذة Google قبل إكمال الدخول.'};authMessage.textContent=messages[code]||'تعذر إكمال العملية. ('+code+')';}
+ finally{submit.disabled=false;}
+});
+$('googleLogin').addEventListener('click',async()=>{const button=$('googleLogin');button.disabled=true;authMessage.textContent='جاري فتح تسجيل Google…';try{await signInWithPopup(auth,googleProvider);authMessage.textContent='تم تسجيل الدخول باستخدام Google.';}catch(err){const code=err?.code||'';authMessage.textContent=code==='auth/unauthorized-domain'?'أضف نطاق الموقع إلى Authorized domains في Firebase.':code==='auth/popup-blocked'?'اسمح بالنوافذ المنبثقة للموقع ثم حاول مرة أخرى.':'تعذر تسجيل الدخول باستخدام Google. ('+code+')';}finally{button.disabled=false;}});
+$('forgotPassword').addEventListener('click',async()=>{const email=$('authEmail').value.trim();if(!email){authMessage.textContent='اكتب بريدك الإلكتروني أولاً.';return;}try{await sendPasswordResetEmail(auth,email);authMessage.textContent='بعتنا لك رابط إعادة تعيين كلمة المرور على بريدك.';}catch(err){authMessage.textContent=err?.code==='auth/user-not-found'?'لا يوجد حساب بهذا البريد.':'تعذر إرسال رابط إعادة تعيين كلمة المرور.';}});
+$('authLogout').addEventListener('click',async()=>{try{await signOut(auth);authMessage.textContent='تم تسجيل الخروج.';setAuthMode('login');}catch{authMessage.textContent='تعذر تسجيل الخروج.';}});
 let selectedStars=0;
 const stars=Array.from(document.querySelectorAll('[data-star]'));
 function paintStars(){stars.forEach(b=>{const active=Number(b.dataset.star)<=selectedStars;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(Number(b.dataset.star)===selectedStars));});}
