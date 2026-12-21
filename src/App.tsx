@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
-import { Browser } from '@capacitor/browser';
+import { Filesystem, Directory } from '@capacitor/filesystem';
+import { AppInstallPlugin } from '@m430/capacitor-app-install';
 import {
   GoogleAuthProvider,
   onAuthStateChanged,
@@ -84,7 +85,7 @@ export default function App() {
   const [syncError, setSyncError] = useState<string | null>(null);
   const [migrating, setMigrating] = useState(false);
   const [iconFailed, setIconFailed] = useState(false);
-  const [updateStatus, setUpdateStatus] = useState<'idle' | 'checking' | 'current' | 'available' | 'error'>('idle');
+  const [updateStatus, setUpdateStatus] = useState<'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'installing' | 'error'>('idle');
   const [latestVersion, setLatestVersion] = useState('');
   const [updateUrl, setUpdateUrl] = useState('');
 
@@ -249,10 +250,46 @@ export default function App() {
   const downloadUpdate = async () => {
     if (!updateUrl) return;
     setAccountMenuOpen(false);
-    if (Capacitor.isNativePlatform()) {
-      await Browser.open({ url: updateUrl });
-    } else {
+    if (!Capacitor.isNativePlatform()) {
       window.open(updateUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    setAuthError(null);
+    setUpdateStatus('downloading');
+    try {
+      const response = await fetch(updateUrl);
+      if (!response.ok) throw new Error('تعذر تنزيل ملف التحديث');
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
+        throw new Error('ملف التحديث الذي تم تنزيله غير صالح');
+      }
+
+      let binary = '';
+      for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+      }
+      const saved = await Filesystem.writeFile({
+        path: 'My-Workbook-update.apk',
+        data: btoa(binary),
+        directory: Directory.Cache,
+        recursive: true,
+      });
+
+      const permission = await AppInstallPlugin.canInstallUnknownApps();
+      if (!permission.granted) {
+        setUpdateStatus('available');
+        setAuthError('اسمح لـ My Workbook بتثبيت التطبيقات من هذا المصدر، ثم ارجع واضغط «تنزيل وتثبيت التحديث» مرة أخرى.');
+        await AppInstallPlugin.openInstallUnknownAppsSettings();
+        return;
+      }
+
+      setUpdateStatus('installing');
+      const filePath = saved.uri.replace(/^file:\/\//, '');
+      await AppInstallPlugin.installApk({ filePath });
+    } catch (error) {
+      setUpdateStatus('error');
+      setAuthError(error instanceof Error ? error.message : 'تعذر تنزيل التحديث أو بدء التثبيت. حاول مرة أخرى.');
     }
   };
 
@@ -656,11 +693,11 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => void checkForUpdates()}
-                      disabled={updateStatus === 'checking'}
+                      disabled={updateStatus === 'checking' || updateStatus === 'downloading' || updateStatus === 'installing'}
                       className="w-full min-h-[42px] px-3 flex items-center gap-2 rounded-xl text-sm font-semibold text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-60 transition-colors"
                     >
                       <RefreshCw className={`w-4 h-4 ${updateStatus === 'checking' ? 'animate-spin' : ''}`} />
-                      <span>{updateStatus === 'checking' ? 'جاري البحث عن تحديث...' : 'تحديث التطبيق'}</span>
+                      <span>{updateStatus === 'checking' ? 'جاري البحث عن تحديث...' : updateStatus === 'downloading' ? 'جاري تنزيل التحديث...' : updateStatus === 'installing' ? 'جاري فتح التثبيت...' : 'تحديث التطبيق'}</span>
                     </button>
                     {updateStatus === 'current' && (
                       <p className="px-3 text-xs text-teal-700 dark:text-teal-400">أنت تستخدم أحدث إصدار ({APP_VERSION}).</p>
@@ -671,12 +708,13 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => void downloadUpdate()}
+                          disabled={updateStatus === 'downloading' || updateStatus === 'installing'}
                           className="w-full min-h-[40px] rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold inline-flex items-center justify-center gap-2"
                         >
                           <Download className="w-4 h-4" />
-                          <span>تنزيل التحديث</span>
+                          <span>{updateStatus === 'downloading' ? 'جاري التنزيل...' : updateStatus === 'installing' ? 'جاري فتح التثبيت...' : 'تنزيل وتثبيت التحديث'}</span>
                         </button>
-                        <p className="text-[11px] leading-relaxed text-stone-500 dark:text-stone-400">بعد التنزيل افتح الملف ووافق على تثبيته. لن تُحذف ملاحظاتك المحفوظة على السحابة.</p>
+                        <p className="text-[11px] leading-relaxed text-stone-500 dark:text-stone-400">سيتم تنزيل التحديث داخل التطبيق، ثم يطلب منك أندرويد تأكيد التثبيت. لن تُحذف ملاحظاتك المحفوظة على السحابة.</p>
                       </div>
                     )}
                     {updateStatus === 'error' && (
