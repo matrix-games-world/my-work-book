@@ -26,6 +26,7 @@ import type {
   FontFamilyId,
   FontSizeId,
   NoteColorId,
+  PaperStyleId,
   NoteItem,
   NoteTable,
   TextAlignId,
@@ -369,7 +370,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       </header>
 
       {/* Main Writing Canvas */}
-      <main className="flex-1 w-full max-w-3xl mx-auto px-3 sm:px-6 pt-5 pb-12 space-y-5">
+      <main className={`paper-sheet paper-${draft.paperStyle ?? 'plain'} flex-1 w-full max-w-3xl mx-auto px-3 sm:px-6 pt-5 pb-12 space-y-5`}>
         <div className="space-y-2">
           <input
             type="text"
@@ -490,6 +491,10 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       {/* Docked Thumb-Zone Rich Formatting Toolbar */}
       <RichToolbar
         noteColor={draft.color}
+        paperStyle={draft.paperStyle ?? 'plain'}
+        onChangePaperStyle={(paperStyle: PaperStyleId) =>
+          scheduleSave({ ...draft, paperStyle, updatedAtMs: Date.now() })
+        }
         textColor={draft.textColor}
         fontFamily={draft.fontFamily}
         fontSize={draft.fontSize}
