@@ -229,7 +229,6 @@ export const RichToolbar: React.FC<RichToolbarProps> = ({
                       }`}
                       style={{ backgroundColor: tc.hex }}
                     >
-                      <span className="text-xs font-bold text-white drop-shadow-sm">أ</span>
                     </button>
                   ))}
                 </div>
