@@ -101,11 +101,15 @@ jobs:
           import android.content.Context;
           import android.content.Intent;
           import android.content.IntentFilter;
+          import android.content.pm.PackageInfo;
+          import android.content.pm.PackageManager;
           import android.database.Cursor;
           import android.net.Uri;
           import android.os.Build;
           import android.os.Environment;
           import android.provider.Settings;
+          import android.util.Log;
+          import android.widget.Toast;
           import androidx.core.content.FileProvider;
           import com.getcapacitor.JSObject;
           import com.getcapacitor.Plugin;
@@ -116,6 +120,7 @@ jobs:
 
           @CapacitorPlugin(name = "ApkInstaller")
           public class ApkInstallerPlugin extends Plugin {
+              private static final String TAG = "MyWorkbookUpdater";
               private DownloadManager downloadManager;
               private long activeDownloadId = -1;
               private String activeFileName = "My-Workbook-update.apk";
@@ -132,16 +137,47 @@ jobs:
                           if (completedId != activeDownloadId) return;
                           DownloadManager.Query query = new DownloadManager.Query().setFilterById(completedId);
                           try (Cursor cursor = downloadManager.query(query)) {
-                              if (cursor == null || !cursor.moveToFirst()) return;
+                              if (cursor == null || !cursor.moveToFirst()) {
+                                  showFailure("تعذر العثور على ملف التحديث بعد التنزيل");
+                                  return;
+                              }
                               int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
-                              if (status != DownloadManager.STATUS_SUCCESSFUL) return;
-                              File apk = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), activeFileName);
+                              if (status != DownloadManager.STATUS_SUCCESSFUL) {
+                                  int reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
+                                  Log.e(TAG, "APK download failed, reason=" + reason);
+                                  showFailure("فشل تنزيل التحديث. حاول مرة أخرى");
+                                  return;
+                              }
+                              String localUriValue = cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI));
+                              if (localUriValue == null || localUriValue.isEmpty()) {
+                                  showFailure("لم يصلنا مسار ملف التحديث");
+                                  return;
+                              }
+                              Uri localUri = Uri.parse(localUriValue);
+                              File apk = localUri.getScheme() != null && localUri.getScheme().equals("file")
+                                  ? new File(localUri.getPath())
+                                  : new File(getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), activeFileName);
+                              if (!apk.isFile() || apk.length() < 1024 * 1024) {
+                                  Log.e(TAG, "APK missing or too small: " + apk + " size=" + (apk.exists() ? apk.length() : -1));
+                                  showFailure("ملف التحديث غير مكتمل. أعد التنزيل");
+                                  return;
+                              }
+                              PackageManager pm = getContext().getPackageManager();
+                              PackageInfo info = pm.getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+                              if (info == null || !getContext().getPackageName().equals(info.packageName)) {
+                                  Log.e(TAG, "Invalid APK or package mismatch: " + apk);
+                                  showFailure("ملف التحديث غير صالح أو لا يخص My Workbook");
+                                  return;
+                              }
+                              apk.setReadable(true, false);
                               Uri apkUri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", apk);
                               Intent install = new Intent(Intent.ACTION_VIEW);
                               install.setDataAndType(apkUri, "application/vnd.android.package-archive");
                               install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
                               getContext().startActivity(install);
-                          } catch (Exception ignored) {
+                          } catch (Exception error) {
+                              Log.e(TAG, "Could not validate or open downloaded APK", error);
+                              showFailure("تعذر فتح ملف التحديث. أعد المحاولة");
                           }
                       }
                   };
@@ -151,6 +187,10 @@ jobs:
                   } else {
                       getContext().registerReceiver(downloadReceiver, filter);
                   }
+              }
+
+              private void showFailure(String message) {
+                  Toast.makeText(getContext(), message, Toast.LENGTH_LONG).show();
               }
 
               @PluginMethod
@@ -174,10 +214,19 @@ jobs:
                   try {
                       activeFileName = fileName;
                       File folder = getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-                      if (folder != null && !folder.exists()) folder.mkdirs();
+                      if (folder == null) {
+                          call.reject("مساحة تنزيل التحديث غير متاحة");
+                          return;
+                      }
+                      if (!folder.exists()) folder.mkdirs();
+                      File previous = new File(folder, activeFileName);
+                      if (previous.exists() && !previous.delete()) {
+                          Log.w(TAG, "Could not remove previous APK before download");
+                      }
                       DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
                       request.setTitle("My Workbook");
                       request.setDescription("جاري تنزيل تحديث التطبيق");
+                      request.setMimeType("application/vnd.android.package-archive");
                       request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
                       request.setDestinationInExternalFilesDir(getContext(), Environment.DIRECTORY_DOWNLOADS, activeFileName);
                       activeDownloadId = downloadManager.enqueue(request);
@@ -185,6 +234,7 @@ jobs:
                       result.put("started", true);
                       call.resolve(result);
                   } catch (Exception error) {
+                      Log.e(TAG, "Could not start APK download", error);
                       call.reject("تعذر بدء تنزيل التحديث", error);
                   }
               }
