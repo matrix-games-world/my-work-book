@@ -901,8 +901,13 @@ export default function App() {
         </div>
       )}
 
+      {/* Subtle MATRIX background watermark */}
+      <div aria-hidden="true" className="fixed inset-0 z-0 pointer-events-none select-none flex items-center justify-center overflow-hidden">
+        <span className="text-[clamp(4rem,18vw,12rem)] font-black tracking-[0.18em] text-stone-300/35 dark:text-stone-400/10">MATRIX</span>
+      </div>
+
       {/* Main Content Container */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-4 pb-28 space-y-5">
+      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-4 pb-28 space-y-5">
         {/* Notifications (error or migration offer) */}
         {(authError || syncError) && (
           <div className="rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 flex items-center justify-between gap-3 text-xs font-medium text-rose-800 dark:text-rose-200">
