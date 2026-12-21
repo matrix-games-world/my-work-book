@@ -350,6 +350,7 @@ export default function App() {
       fontFamily: prefs.defaultFont,
       fontSize: 'base',
       textAlign: 'right',
+      paperStyle: 'plain',
       category: '',
       isPinned: false,
       isArchived: false,
