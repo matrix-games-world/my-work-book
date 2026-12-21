@@ -1,22 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<defs>
- <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#087c50"/><stop offset="1" stop-color="#032f25"/></linearGradient>
- <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0a3"/><stop offset=".45" stop-color="#e9b83e"/><stop offset="1" stop-color="#9b6412"/></linearGradient>
- <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffef8"/><stop offset="1" stop-color="#e9eadf"/></linearGradient>
- <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
-</defs>
-<rect width="512" height="512" rx="112" fill="#031e18"/>
-<rect x="13" y="13" width="486" height="486" rx="102" fill="url(#bg)" stroke="url(#gold)" stroke-width="10"/>
-<path d="M120 86h244a30 30 0 0 1 30 30v284a30 30 0 0 1-30 30H120a30 30 0 0 1-30-30V116a30 30 0 0 1 30-30z" fill="#001c16" opacity=".35" filter="url(#shadow)"/>
-<rect x="92" y="70" width="286" height="354" rx="28" fill="url(#paper)" stroke="url(#gold)" stroke-width="8"/>
-<path d="M145 70v354" stroke="#d2a43a" stroke-width="10"/>
-<g fill="none" stroke="#0a8958" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
-<path d="m171 153 17 18 34-40"/><path d="m171 235 17 18 34-40"/><path d="m171 317 17 18 34-40"/>
-</g>
-<g stroke="#b8b8aa" stroke-width="10" stroke-linecap="round"><path d="M245 153h91M245 235h91M245 317h91"/></g>
-<path d="M331 123 407 199 282 357l-39 18 11-42z" fill="#111c1a" stroke="url(#gold)" stroke-width="10" stroke-linejoin="round"/>
-<path d="m252 333 30 24-39 18z" fill="url(#gold)"/>
-<path d="m331 123 25-31a26 26 0 0 1 37 37l-30 30z" fill="url(#gold)" stroke="#fff0a3" stroke-width="7"/>
-<path d="M70 448h372" stroke="url(#gold)" stroke-width="9" stroke-linecap="round"/>
-<text x="256" y="478" font-family="Arial,sans-serif" font-size="25" font-weight="800" text-anchor="middle" fill="#fff4c5" letter-spacing="2">MY WORKBOOK</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="108" fill="#0F766E"/>
+  <rect x="112" y="100" width="288" height="312" rx="34" fill="#FAF8F3"/>
+  <rect x="112" y="154" width="288" height="14" fill="#0F766E"/>
+  <rect x="112" y="210" width="288" height="14" fill="#0F766E"/>
+  <g transform="translate(268, 266)">
+    <rect x="0" y="0" width="102" height="102" rx="14" fill="none" stroke="#0F766E" stroke-width="14"/>
+    <line x1="51" y1="0" x2="51" y2="102" stroke="#0F766E" stroke-width="10"/>
+    <line x1="0" y1="51" x2="102" y2="51" stroke="#0F766E" stroke-width="10"/>
+  </g>
 </svg>
