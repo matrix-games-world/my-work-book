@@ -863,6 +863,7 @@ jobs:
           import com.getcapacitor.PluginMethod;
           import com.getcapacitor.annotation.CapacitorPlugin;
           import com.getcapacitor.annotation.Permission;
+          import com.getcapacitor.annotation.PermissionCallback;
           import java.util.ArrayList;
           import java.util.Locale;
 
@@ -976,12 +977,12 @@ jobs:
               anchor = "import com.matrixgamesworld.myworkbook.OfflineSpeechPlugin;"
               if anchor not in code:
                   raise SystemExit("OfflineSpeechPlugin import missing")
-              code = code.replace(anchor, anchor + "\\n" + import_line, 1)
+              code = code.replace(anchor, anchor + "\n" + import_line, 1)
           if "registerPlugin(OnlineSpeechPlugin.class);" not in code:
               anchor = "registerPlugin(OfflineSpeechPlugin.class);"
               if anchor not in code:
                   raise SystemExit("OfflineSpeechPlugin registration missing")
-              code = code.replace(anchor, anchor + "\\n        registerPlugin(OnlineSpeechPlugin.class);", 1)
+              code = code.replace(anchor, anchor + "\n        registerPlugin(OnlineSpeechPlugin.class);", 1)
           main.write_text(code)
           PY
 
