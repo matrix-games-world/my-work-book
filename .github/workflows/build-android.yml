@@ -1,4 +1,5 @@
 name: Build My Workbook Android APK
+# Builds a signed Android APK and publishes it as the latest in-app update.
 on:
   push:
     branches: [main]
