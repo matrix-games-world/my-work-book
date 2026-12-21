@@ -16,7 +16,7 @@ permissions:
   contents: write
 concurrency:
   group: my-workbook-android-build
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -699,7 +699,7 @@ jobs:
                                                   received += count;
                                                   if (total > 0 && received % (1024 * 1024) < buffer.length) {
                                                       JSObject progress = new JSObject();
-                                                      progress.put("progress", Math.min(99, (int) (received * 100 / total)));
+                                                      progress.put("progress", Math.min(95, (int) (received * 100 / total)));
                                                       notifyListeners("modelDownloadProgress", progress);
                                                   }
                                               }
@@ -709,12 +709,14 @@ jobs:
                                   zip.closeEntry();
                               }
                           }
+                                          JSObject validationProgress = new JSObject();
+                          validationProgress.put("progress", 98);
+                          notifyListeners("modelDownloadProgress", validationProgress);
                           if (!new File(temp, "am/final.mdl").isFile()
                               || !new File(temp, "conf/mfcc.conf").isFile()
-                              || !new File(temp, "graph/Gr.fst").isFile()
-                              || !new File(temp, "graph/HCLr.fst").isFile()
+                              || !new File(temp, "graph/HCLG.fst").isFile()
                               || !new File(temp, "graph/words.txt").isFile()) {
-                              throw new Exception("ملف محرك الصوت غير مكتمل أو غير متوافق");
+                              throw new Exception("ملف محرك الصوت غير مكتمل. أعد التنزيل مع التأكد من وجود مساحة كافية.");
                           }
                           deleteRecursively(target);
                           if (!temp.renameTo(target)) throw new Exception("تعذر حفظ المحرك في مساحة التطبيق الدائمة");
