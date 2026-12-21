@@ -29,7 +29,9 @@
     "@capacitor/core": "^7.4.3",
     "@capacitor/android": "^7.4.3",
     "@capacitor-firebase/authentication": "7.5.0",
-    "@capacitor/browser": "^7.0.2"
+    "@capacitor/browser": "^7.0.2",
+    "@capacitor/filesystem": "^7.1.4",
+    "@m430/capacitor-app-install": "^1.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",
