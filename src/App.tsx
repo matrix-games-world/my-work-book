@@ -16,6 +16,9 @@ import {
   CloudOff,
   Download,
   FilePlus2,
+  FileUp,
+  Folder,
+  HelpCircle,
   LayoutGrid,
   List,
   LogOut,
@@ -26,6 +29,7 @@ import {
   Search,
   Star,
   Sun,
+  Trash2,
   Table2,
   X,
 } from 'lucide-react';
@@ -88,6 +92,8 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [fabOpen, setFabOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [foldersOpen, setFoldersOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [calculatorOpen, setCalculatorOpen] = useState(false);
   const [calculatorDisplay, setCalculatorDisplay] = useState('0');
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
@@ -311,6 +317,58 @@ export default function App() {
       setSyncError('تعذرت المزامنة الآن. تحقق من الإنترنت وحاول مرة أخرى.');
     } finally {
       setManualSyncing(false);
+    }
+  };
+
+
+  const handleBackupData = () => {
+    const payload = {
+      app: 'My Workbook',
+      formatVersion: 1,
+      exportedAt: new Date().toISOString(),
+      notes,
+      preferences: prefs,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `my-workbook-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setAccountMenuOpen(false);
+  };
+
+  const handleRestoreData = async (file?: File) => {
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const imported = Array.isArray(parsed) ? parsed : parsed.notes;
+      if (!Array.isArray(imported) || !imported.every((n) =>
+        n && typeof n.id === 'string' && typeof n.title === 'string' &&
+        typeof n.contentHtml === 'string' && Array.isArray(n.tables) && Array.isArray(n.checklists)
+      )) throw new Error('invalid backup');
+      const byId = new Map(notes.map((n) => [n.id, n]));
+      imported.forEach((n: NoteItem) => byId.set(n.id, { ...n, ownerId: user?.uid ?? 'local' }));
+      const restored = Array.from(byId.values()).sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+      setNotes(restored);
+      if (user) {
+        for (const note of imported as NoteItem[]) {
+          const safeNote = { ...note, ownerId: user.uid };
+          if (createdRemoteIdsRef.current.has(note.id)) await updateNoteContentRemote(user.uid, safeNote);
+          else {
+            await createNoteRemote(user.uid, safeNote);
+            createdRemoteIdsRef.current.add(note.id);
+          }
+        }
+      }
+      setSyncError(null);
+      setAccountMenuOpen(false);
+      window.alert('تم استيراد النسخة الاحتياطية ودمجها مع ملاحظاتك.');
+    } catch {
+      window.alert('ملف النسخة الاحتياطية غير صالح أو تعذرت استعادته.');
     }
   };
 
@@ -726,6 +784,27 @@ export default function App() {
                     <span>قيّم التطبيق واكتب تعليقك</span>
                   </button>
                   <div className="space-y-1 border-b border-stone-200 dark:border-stone-800 pb-3">
+                    <button type="button" onClick={handleBackupData} className="w-full min-h-[46px] px-3 flex items-center gap-3 rounded-xl text-sm font-semibold text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800">
+                      <Download className="w-5 h-5 text-teal-700 dark:text-teal-400" /><span>نسخ احتياطي للنوتات</span>
+                    </button>
+                    <label className="w-full min-h-[46px] px-3 flex items-center gap-3 rounded-xl text-sm font-semibold text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer">
+                      <FileUp className="w-5 h-5 text-teal-700 dark:text-teal-400" /><span>استعادة نسخة احتياطية</span>
+                      <input type="file" accept=".json,application/json" className="hidden" onChange={(event) => { void handleRestoreData(event.target.files?.[0]); event.currentTarget.value = ''; }} />
+                    </label>
+                    <button type="button" onClick={() => { setFoldersOpen(true); setAccountMenuOpen(false); }} className="w-full min-h-[46px] px-3 flex items-center gap-3 rounded-xl text-sm font-semibold text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800">
+                      <Folder className="w-5 h-5 text-amber-600" /><span>المجلدات وتصنيفات الشغل</span>
+                    </button>
+                    <button type="button" onClick={() => { setFabOpen(true); setAccountMenuOpen(false); }} className="w-full min-h-[46px] px-3 flex items-center gap-3 rounded-xl text-sm font-semibold text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800">
+                      <FilePlus2 className="w-5 h-5 text-teal-700 dark:text-teal-400" /><span>اختصارات إنشاء نوتة أو جدول</span>
+                    </button>
+                    <button type="button" onClick={() => { setCalculatorDisplay('0'); setCalculatorOpen(true); setAccountMenuOpen(false); }} className="w-full min-h-[46px] px-3 flex items-center gap-3 rounded-xl text-sm font-semibold text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800">
+                      <Calculator className="w-5 h-5 text-teal-700 dark:text-teal-400" /><span>الآلة الحاسبة</span>
+                    </button>
+                    <button type="button" onClick={() => { setHelpOpen(true); setAccountMenuOpen(false); }} className="w-full min-h-[46px] px-3 flex items-center gap-3 rounded-xl text-sm font-semibold text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800">
+                      <HelpCircle className="w-5 h-5 text-stone-500" /><span>مساعدة واستخدام التطبيق</span>
+                    </button>
+                  </div>
+                  <div className="space-y-1 border-b border-stone-200 dark:border-stone-800 pb-3">
                     <button
                       type="button"
                       onClick={() => {
@@ -834,6 +913,27 @@ export default function App() {
         </div>
       </header>
 
+      {foldersOpen && (
+        <div className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center p-4" onClick={() => setFoldersOpen(false)}>
+          <section role="dialog" aria-modal="true" aria-label="مجلدات النوتات" className="w-full max-w-sm rounded-3xl bg-white dark:bg-stone-900 shadow-2xl p-5 space-y-3" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-center justify-between"><h2 className="text-lg font-extrabold">مجلدات النوتات</h2><button type="button" onClick={() => setFoldersOpen(false)} aria-label="إغلاق" className="w-9 h-9 rounded-full hover:bg-stone-100 dark:hover:bg-stone-800"><X className="w-5 h-5 mx-auto" /></button></div>
+            <button type="button" onClick={() => { setSearchQuery(''); setFilter('all'); setFoldersOpen(false); }} className="w-full min-h-[42px] rounded-xl text-right px-3 hover:bg-stone-100 dark:hover:bg-stone-800">كل النوتات ({notes.filter(n => !n.isArchived).length})</button>
+            {Array.from(new Set(notes.filter(n => !n.isArchived && n.category.trim()).map(n => n.category.trim()))).sort().map(folder => (
+              <button key={folder} type="button" onClick={() => { setSearchQuery(folder); setFilter('all'); setFoldersOpen(false); }} className="w-full min-h-[42px] rounded-xl text-right px-3 flex items-center gap-2 hover:bg-stone-100 dark:hover:bg-stone-800"><Folder className="w-4 h-4 text-amber-600" />{folder}<span className="mr-auto text-xs text-stone-500">{notes.filter(n => !n.isArchived && n.category.trim() === folder).length}</span></button>
+            ))}
+            <p className="text-xs text-stone-500">المجلدات هنا مبنية على خانة التصنيف داخل كل نوتة.</p>
+          </section>
+        </div>
+      )}
+      {helpOpen && (
+        <div className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center p-4" onClick={() => setHelpOpen(false)}>
+          <section role="dialog" aria-modal="true" aria-label="مساعدة My Workbook" className="w-full max-w-sm rounded-3xl bg-white dark:bg-stone-900 shadow-2xl p-5 space-y-3" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-center justify-between"><h2 className="text-lg font-extrabold">مساعدة My Workbook</h2><button type="button" onClick={() => setHelpOpen(false)} aria-label="إغلاق" className="w-9 h-9 rounded-full hover:bg-stone-100 dark:hover:bg-stone-800"><X className="w-5 h-5 mx-auto" /></button></div>
+            <p className="text-sm leading-7 text-stone-600 dark:text-stone-300">اضغط + لإنشاء نوتة أو جدول. افتح النوتة لتغيير الخط واللون ونوع الورق. استخدم زر السحابة لمزامنة بيانات حسابك، والنسخ الاحتياطي لحفظ ملف على جهازك.</p>
+            <button type="button" onClick={() => { setHelpOpen(false); void Browser.open({ url: 'https://matrix-games-world.github.io/my-work-book/' }); }} className="w-full min-h-[44px] rounded-xl bg-teal-700 text-white font-bold">فتح موقع My Workbook</button>
+          </section>
+        </div>
+      )}
       {calculatorOpen && (
         <div className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center p-4" onClick={() => setCalculatorOpen(false)}>
           <section
