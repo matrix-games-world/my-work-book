@@ -59,7 +59,7 @@ import type {
 } from './types/note';
 import { createDefaultTable, generateSafeId } from './utils/sanitize';
 
-const APP_ICON_PATH = `${import.meta.env.BASE_URL}src/assets/images/app_icon_notaty_1797688329258.jpg`;
+const APP_ICON_PATH = `${import.meta.env.BASE_URL}my-workbook-logo.svg`;
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.0.0';
 const LATEST_RELEASE_API = 'https://api.github.com/repos/matrix-games-world/my-work-book/releases/latest';
 
@@ -70,6 +70,7 @@ const ApkInstaller = registerPlugin<ApkInstallerPlugin>('ApkInstaller');
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
   const [user, setUser] = useState<User | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [notes, setNotes] = useState<NoteItem[]>(() => loadLocalNotes());
@@ -98,6 +99,11 @@ export default function App() {
   const [updateUrl, setUpdateUrl] = useState('');
 
   const createdRemoteIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const splashTimer = window.setTimeout(() => setShowSplash(false), 1900);
+    return () => window.clearTimeout(splashTimer);
+  }, []);
 
   // Sync Tailwind v4 class-based dark mode and Android status bar theme-color
   useEffect(() => {
@@ -539,12 +545,21 @@ export default function App() {
     };
   }, [notes]);
 
-  if (!authReady) {
+  if (showSplash || !authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F7F6F2] dark:bg-[#121210]">
-        <div className="text-sm font-medium text-stone-500 dark:text-stone-400">
-          جاري التحميل...
+      <div dir="rtl" className="workbook-splash min-h-[100dvh] flex flex-col items-center justify-center overflow-hidden px-6 text-center">
+        <div className="splash-orbit splash-orbit-one" />
+        <div className="splash-orbit splash-orbit-two" />
+        <div className="relative z-10 flex flex-col items-center">
+          <div className="splash-logo-wrap">
+            <img src={APP_ICON_PATH} alt="شعار My Workbook" className="w-full h-full object-contain" />
+          </div>
+          <div className="mt-7 text-3xl font-black tracking-tight text-emerald-950">My Workbook</div>
+          <div className="mt-2 text-sm font-semibold text-emerald-800/75">نظّم شغلك… وخلي يومك أسهل</div>
+          <div className="mt-12 splash-loader" aria-label="جاري تحميل التطبيق"><span /></div>
+          <div className="mt-4 text-sm font-bold text-emerald-900/75">جاري تجهيز دفتر شغلك...</div>
         </div>
+        <div className="absolute bottom-8 z-10 text-[11px] font-bold tracking-[.22em] text-emerald-900/55">MATRIX GAMES</div>
       </div>
     );
   }
