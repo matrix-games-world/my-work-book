@@ -31,8 +31,12 @@ footer{background:#102b27;color:#d7e8e2;padding:28px 0;font-size:12px}.foot{disp
 .rating-summary{display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;margin:22px 0 28px}
 .rating-score{font-size:48px;font-weight:900;color:#087e70;line-height:1}
 .stars{display:flex;gap:5px;direction:ltr}
-.star-btn{border:0;background:#f1f5f2;color:#b8c4be;border-radius:12px;width:43px;height:43px;font-size:27px;cursor:pointer;transition:.15s}
-.star-btn.active,.star-btn:hover{color:#e6a72d;background:#fff4d9}
+.star-btn{appearance:none;border:0!important;background:transparent!important;color:#e7c98a;border-radius:0;width:54px;height:58px;padding:0;font-size:48px;line-height:1;cursor:pointer;transition:transform .15s,color .15s;box-shadow:none!important}
+.star-btn.active{color:#d99a19;transform:scale(1.08)}
+.star-btn:hover{color:#d99a19;transform:scale(1.12)}
+.star-btn:focus-visible{outline:2px solid #087e70;outline-offset:3px;border-radius:8px}
+#starPicker{gap:12px;align-items:center;justify-content:flex-start;min-height:64px}
+@media(max-width:600px){.star-btn{width:48px;height:54px;font-size:44px}#starPicker{gap:9px}}
 .rating-form{max-width:680px;margin:0 auto;background:#f6faf7;border:1px solid #e5eee8;border-radius:20px;padding:20px}
 .rating-form label{display:block;font-weight:800;font-size:13px;margin:12px 0 6px}
 .rating-form input,.rating-form textarea{width:100%;border:1px solid #dce8e1;border-radius:12px;padding:12px 14px;background:#fff;font:inherit;font-size:14px;outline:none}
@@ -153,7 +157,7 @@ document.getElementById('year').textContent=new Date().getFullYear();
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
-import { getFirestore, collection, doc, getDoc, setDoc, addDoc, serverTimestamp, onSnapshot, query, orderBy, limit } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+import { getFirestore, collection, doc, setDoc, addDoc, serverTimestamp, onSnapshot, query, orderBy, limit, writeBatch } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyCs1sQr-7xXU8N29I8C8SEfx3uEeiWuK_8',authDomain:'my-workbook-cb8db.firebaseapp.com',projectId:'my-workbook-cb8db',storageBucket:'my-workbook-cb8db.firebasestorage.app',messagingSenderId:'121057635125',appId:'1:121057635125:web:d20b6371801d1a4bbfba7c'},'public-reviews');
 const auth=getAuth(app),db=getFirestore(app);
 const $=id=>document.getElementById(id);
@@ -170,7 +174,7 @@ onSnapshot(ratingQuery,snap=>{let total=0;snap.forEach(d=>total+=Number(d.data()
 const commentsQuery=query(collection(db,'publicComments'),orderBy('createdAt','desc'),limit(60));
 onSnapshot(commentsQuery,snap=>renderReviews(snap.docs.map(d=>d.data())),()=>{$('reviewList').textContent='تعذر تحميل التعليقات حاليًا.';});
 async function getVisitor(){if(!auth.currentUser)await signInAnonymously(auth);return auth.currentUser;}
-$('reviewForm').addEventListener('submit',async e=>{e.preventDefault();const message=$('reviewText').value.trim(),name=$('reviewName').value.trim(),button=$('submitReview'),status=$('reviewMessage');if(selectedStars<1){status.textContent='اختار عدد النجوم الأول.';return;}if(!name||!message){status.textContent='اكتب الاسم والتعليق.';return;}button.disabled=true;status.textContent='جاري نشر تقييمك…';try{const visitor=await getVisitor();await setDoc(doc(db,'publicRatings',visitor.uid),{uid:visitor.uid,stars:selectedStars,name:name.slice(0,40),updatedAt:serverTimestamp()});await addDoc(collection(db,'publicComments'),{uid:visitor.uid,name:name.slice(0,40),stars:selectedStars,message:message.slice(0,500),createdAt:serverTimestamp()});$('reviewText').value='';status.textContent='تم نشر تقييمك وتعليقك، شكرًا لمشاركتك!';}catch(err){console.error(err);status.textContent='تعذر النشر. قد يحتاج تفعيل تسجيل الدخول المجهول في إعدادات Firebase.';}finally{button.disabled=false;}});
+$('reviewForm').addEventListener('submit',async e=>{e.preventDefault();const message=$('reviewText').value.trim(),name=$('reviewName').value.trim(),button=$('submitReview'),status=$('reviewMessage');if(selectedStars<1){status.textContent='اختار عدد النجوم الأول.';return;}if(!name||!message){status.textContent='اكتب الاسم والتعليق.';return;}button.disabled=true;status.textContent='جاري نشر تقييمك…';try{const visitor=await getVisitor();const batch=writeBatch(db);batch.set(doc(db,'publicRatings',visitor.uid),{uid:visitor.uid,stars:selectedStars,name:name.slice(0,40),updatedAt:serverTimestamp()});batch.set(doc(collection(db,'publicComments')),{uid:visitor.uid,name:name.slice(0,40),stars:selectedStars,message:message.slice(0,500),createdAt:serverTimestamp()});await batch.commit();$('reviewText').value='';status.textContent='تم نشر تقييمك وتعليقك، شكرًا لمشاركتك!';}catch(err){console.error('Review submission failed:',err);const code=err?.code||'';if(code==='auth/operation-not-allowed'){status.textContent='النشر متوقف: فعّل تسجيل الدخول المجهول من Firebase > Authentication > Sign-in method.';}else if(code==='auth/unauthorized-domain'){status.textContent='النشر متوقف: أضف matrix-games-world.github.io إلى النطاقات المسموح بها في Firebase Authentication.';}else if(code==='permission-denied'||code==='firestore/permission-denied'){status.textContent='Firebase رفض حفظ التقييم. راجع قواعد Firestore الخاصة بـ publicRatings و publicComments.';}else{status.textContent='تعذر النشر ('+(code||'خطأ اتصال')+'). جرّب بعد التأكد من إعدادات Firebase والإنترنت.';}}finally{button.disabled=false;}});
 </script>
 
 </body>
