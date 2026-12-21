@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
-import { Browser } from '@capacitor/browser';
 import {
   GoogleAuthProvider,
   onAuthStateChanged,
