@@ -12,6 +12,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: my-workbook-android-build
+  cancel-in-progress: true
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -61,8 +64,8 @@ jobs:
           s = p.read_text()
           version_code = int(os.environ["GITHUB_RUN_NUMBER"])
           version_name = f"1.0.{version_code}"
-          s, code_count = re.subn(r"versionCode\\s+\\d+", f"versionCode {version_code}", s, count=1)
-          s, name_count = re.subn(r'versionName\\s+"[^"]+"', f'versionName "{version_name}"', s, count=1)
+          s, code_count = re.subn(r"versionCode\s+\d+", f"versionCode {version_code}", s, count=1)
+          s, name_count = re.subn(r'versionName\s+"[^"]+"', f'versionName "{version_name}"', s, count=1)
           if code_count != 1 or name_count != 1:
               raise SystemExit("Could not set Android versionCode/versionName")
           p.write_text(s)
