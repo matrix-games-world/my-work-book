@@ -829,6 +829,16 @@ export default function App() {
 
       {/* Main Content Container */}
       <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-4 pb-28 space-y-5">
+        <div className="rounded-2xl border border-violet-200 dark:border-violet-900 bg-violet-50 dark:bg-violet-950/40 px-4 py-3 flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-violet-600 text-white flex items-center justify-center shrink-0">
+            <RefreshCw className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-extrabold text-violet-900 dark:text-violet-100">تم تحديث My Workbook بنجاح</p>
+            <p className="text-xs text-violet-700 dark:text-violet-300">الإصدار {APP_VERSION} — اختبار التحديث الداخلي</p>
+          </div>
+        </div>
+
         {/* Notifications (error or migration offer) */}
         {(authError || syncError) && (
           <div className="rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 flex items-center justify-between gap-3 text-xs font-medium text-rose-800 dark:text-rose-200">
