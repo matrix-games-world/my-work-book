@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
-import { Filesystem, Directory } from '@capacitor/filesystem';
-import { AppInstallPlugin } from '@m430/capacitor-app-install';
+import { Browser } from '@capacitor/browser';
 import {
   GoogleAuthProvider,
   onAuthStateChanged,
@@ -253,46 +252,10 @@ export default function App() {
   const downloadUpdate = async () => {
     if (!updateUrl) return;
     setAccountMenuOpen(false);
-    if (!Capacitor.isNativePlatform()) {
+    if (Capacitor.isNativePlatform()) {
+      await Browser.open({ url: updateUrl });
+    } else {
       window.open(updateUrl, '_blank', 'noopener,noreferrer');
-      return;
-    }
-
-    setAuthError(null);
-    setUpdateStatus('downloading');
-    try {
-      const response = await fetch(updateUrl);
-      if (!response.ok) throw new Error('تعذر تنزيل ملف التحديث');
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
-        throw new Error('ملف التحديث الذي تم تنزيله غير صالح');
-      }
-
-      let binary = '';
-      for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-        binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-      }
-      const saved = await Filesystem.writeFile({
-        path: 'My-Workbook-update.apk',
-        data: btoa(binary),
-        directory: Directory.Cache,
-        recursive: true,
-      });
-
-      const permission = await AppInstallPlugin.canInstallUnknownApps();
-      if (!permission.granted) {
-        setUpdateStatus('available');
-        setAuthError('اسمح لـ My Workbook بتثبيت التطبيقات من هذا المصدر، ثم ارجع واضغط «تنزيل وتثبيت التحديث» مرة أخرى.');
-        await AppInstallPlugin.openInstallUnknownAppsSettings();
-        return;
-      }
-
-      setUpdateStatus('installing');
-      const filePath = saved.uri.replace(/^file:\/\//, '');
-      await AppInstallPlugin.installApk({ filePath });
-    } catch (error) {
-      setUpdateStatus('error');
-      setAuthError(error instanceof Error ? error.message : 'تعذر تنزيل التحديث أو بدء التثبيت. حاول مرة أخرى.');
     }
   };
 
