@@ -6,6 +6,7 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const appBase = process.env.BUILD_TARGET === 'pages' ? '/my-work-book/' : '/';
   return {
     base: process.env.BUILD_TARGET === 'pages' ? '/my-work-book/' : '/',
     plugins: [
@@ -15,7 +16,7 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
-          id: process.env.BUILD_TARGET === 'pages' ? '/my-work-book/' : '/',
+          id: appBase,
           name: 'My Workbook — ملاحظات وجدول الشغل',
           short_name: 'My Workbook',
           description: 'تطبيق ملاحظات عربي قابل للتثبيت على أندرويد مع خطوط وألوان وجدول مربع مدمج للشغل والعدد.',
@@ -25,23 +26,23 @@ export default defineConfig(() => {
           orientation: 'portrait-primary',
           dir: 'rtl',
           lang: 'ar',
-          start_url: process.env.BUILD_TARGET === 'pages' ? '/my-work-book/' : '/',
-          scope: process.env.BUILD_TARGET === 'pages' ? '/my-work-book/' : '/',
+          start_url: appBase,
+          scope: appBase,
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: `${appBase}pwa-192x192.png`,
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: `${appBase}pwa-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: `${appBase}pwa-maskable-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
