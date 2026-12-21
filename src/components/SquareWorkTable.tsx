@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Calculator, Minus, Palette, Plus, Trash2, X } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Calculator, Mic, MicOff, Minus, Palette, Plus, Trash2, X } from 'lucide-react';
 import { LIMITS, TABLE_ACCENT_MAP, TABLE_ACCENTS } from '../constants/theme';
 import type { NoteTable, TableAccentId } from '../types/note';
 import {
@@ -25,6 +25,9 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
 }) => {
   const [showAccents, setShowAccents] = useState(false);
   const [isCalculated, setIsCalculated] = useState(false);
+  const [listeningRowId, setListeningRowId] = useState<string | null>(null);
+  const [voiceError, setVoiceError] = useState('');
+  const recognitionRef = useRef<{ start: () => void; stop: () => void; onresult: ((event: any) => void) | null; onerror: ((event: any) => void) | null; onend: (() => void) | null } | null>(null);
 
   const accent = TABLE_ACCENT_MAP[table.accent] ?? TABLE_ACCENT_MAP.teal;
   const grandPrice = computeTableGrandPrice(table);
@@ -280,6 +283,62 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
                   aria-label={`${table.col1Label || 'الشغل'} ${idx + 1}`}
                   className="w-full min-w-0 resize-none bg-transparent text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none leading-snug py-1 px-0.5 break-words"
                 />
+                <button
+                  type="button"
+                  aria-label={listeningRowId === row.id ? 'إيقاف التسجيل الصوتي' : 'إملاء اسم الشغل بالصوت'}
+                  title={listeningRowId === row.id ? 'إيقاف التسجيل' : 'اتكلم لإدخال الشغل'}
+                  onClick={() => {
+                    setVoiceError('');
+                    if (listeningRowId === row.id) {
+                      recognitionRef.current?.stop();
+                      setListeningRowId(null);
+                      return;
+                    }
+                    const SpeechRecognitionCtor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+                    if (!SpeechRecognitionCtor) {
+                      setVoiceError('الإملاء الصوتي غير مدعوم في هذا المتصفح. جرّب فتح التطبيق من Chrome.');
+                      return;
+                    }
+                    recognitionRef.current?.stop();
+                    const recognition = new SpeechRecognitionCtor();
+                    recognition.lang = 'ar-EG';
+                    recognition.continuous = false;
+                    recognition.interimResults = false;
+                    recognition.onresult = (event: any) => {
+                      const spoken = String(event.results?.[0]?.[0]?.transcript ?? '').trim();
+                      const corrections: Array<[RegExp, string]> = [
+                        [/تقفيل الشنط/gi, 'تقفيل الشنط'],
+                        [/تركيب السوسته|تركيب سوسته/gi, 'تركيب سوستة'],
+                        [/تركيب اليد|تركيب الايد/gi, 'تركيب يد'],
+                        [/تبطين الشنطه|تبطين الشنطة/gi, 'تبطين الشنطة'],
+                        [/قص القماش/gi, 'قص القماش'],
+                        [/تجميع الشنطه|تجميع الشنطة/gi, 'تجميع الشنطة'],
+                        [/تشطيب الشنطه|تشطيب الشنطة/gi, 'تشطيب الشنطة'],
+                        [/خياطه/gi, 'خياطة'],
+                        [/تخريم/gi, 'تخريم'],
+                      ];
+                      const cleaned = corrections.reduce((value, [pattern, replacement]) => value.replace(pattern, replacement), spoken);
+                      const current = table.rows.find((r) => r.id === row.id)?.job ?? '';
+                      updateRow(row.id, 'job', current ? `${current} ${cleaned}` : cleaned);
+                    };
+                    recognition.onerror = () => {
+                      setVoiceError('ما سمعتش الكلام بوضوح. قرّب الموبايل واتكلم تاني.');
+                      setListeningRowId(null);
+                    };
+                    recognition.onend = () => setListeningRowId(null);
+                    recognitionRef.current = recognition;
+                    try {
+                      recognition.start();
+                      setListeningRowId(row.id);
+                    } catch {
+                      setVoiceError('تعذر تشغيل المايك. جرّب مرة تانية.');
+                      setListeningRowId(null);
+                    }
+                  }}
+                  className={`shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-lg transition-colors ${listeningRowId === row.id ? 'bg-rose-100 text-rose-600 dark:bg-rose-950/50 dark:text-rose-300 animate-pulse' : 'text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/40'}`}
+                >
+                  {listeningRowId === row.id ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                </button>
                 {table.rows.length > 1 && (
                   <button
                     type="button"
@@ -342,6 +401,8 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
           );
         })}
       </div>
+
+      {voiceError && <p role="status" className="px-3 py-2 text-[11px] text-rose-600 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30">{voiceError}</p>}
 
       {/* Calculated Result Box — hidden until user presses احسب إجمالي */}
       {isCalculated && (
