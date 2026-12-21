@@ -212,3 +212,53 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .cover-none { background: transparent; border: 1px solid rgba(120,120,120,.2); }
 .cover-none::before { background: transparent; }
 .cover-none input, .cover-none select, .cover-none span { color: inherit !important; text-shadow: none; }
+
+
+/* Floating text insertion magnifier, shown only while positioning the caret */
+.note-caret-magnifier {
+  position: fixed;
+  z-index: 100;
+  min-width: 118px;
+  max-width: min(280px, calc(100vw - 28px));
+  padding: 12px 15px;
+  border: 1px solid rgba(80, 100, 120, .28);
+  border-radius: 17px;
+  background: #fff;
+  color: #171717;
+  box-shadow: 0 7px 24px rgba(0, 0, 0, .2), 0 1px 3px rgba(0,0,0,.12);
+  pointer-events: none;
+}
+.note-caret-magnifier-text {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-height: 34px;
+  overflow: hidden;
+  white-space: pre;
+  font: 700 25px/1.35 'Cairo', sans-serif;
+  letter-spacing: .01em;
+}
+.note-caret-magnifier-text span { overflow: hidden; }
+.note-caret-magnifier-text i {
+  display: inline-block;
+  flex: 0 0 2px;
+  width: 2px;
+  height: 31px;
+  margin: 0 1px;
+  border-radius: 2px;
+  background: #1677ee;
+  animation: note-caret-blink 1s steps(2, start) infinite;
+}
+.note-caret-magnifier-tip {
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 15px;
+  height: 15px;
+  background: #fff;
+  border-right: 1px solid rgba(80, 100, 120, .28);
+  border-bottom: 1px solid rgba(80, 100, 120, .28);
+  transform: translateX(-50%) rotate(45deg);
+}
+@keyframes note-caret-blink { to { opacity: 0; } }
