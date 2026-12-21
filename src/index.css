@@ -196,23 +196,35 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .dark .paper-modern { background: linear-gradient(145deg, rgba(35,43,39,.96), rgba(28,31,29,.94)); border-color: rgba(100,190,150,.16); }
 
 
-/* Calm scenic title covers: restricted to the note title strip */
-.note-cover, .note-card-cover { position: relative; isolation: isolate; overflow: hidden; background-size: cover; background-position: center; }
-.note-cover::before, .note-card-cover::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .96; }
-.cover-sea::before { background: linear-gradient(125deg,#075985 0%,#0e7490 42%,#67b7b0 100%); }
-.cover-sea { background-image: linear-gradient(90deg,rgba(0,35,52,.48),rgba(0,35,52,.12)),url('https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1400&q=85'); }
-.cover-forest::before { background: linear-gradient(120deg,#14532d,#166534 48%,#84a98c); }
-.cover-forest { background-image: linear-gradient(90deg,rgba(4,35,18,.55),rgba(4,35,18,.12)),url('https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=1400&q=85'); }
-.cover-space::before { background: linear-gradient(120deg,#171044,#312e81 55%,#6d5aa8); }
-.cover-space { background-image: linear-gradient(90deg,rgba(10,10,35,.55),rgba(10,10,35,.1)),url('https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=1400&q=85'); }
-.cover-sunrise::before { background: linear-gradient(120deg,#9a3412,#c2410c 48%,#f0b36a); }
-.cover-sunrise { background-image: linear-gradient(90deg,rgba(65,30,12,.48),rgba(65,30,12,.08)),url('https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1400&q=85'); }
-.cover-mist::before { background: linear-gradient(120deg,#334155,#64748b 55%,#a5b4c2); }
-.cover-mist { background-image: linear-gradient(90deg,rgba(25,40,55,.45),rgba(25,40,55,.08)),url('https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1400&q=85'); }
-.cover-none { background: transparent; border: 1px solid rgba(120,120,120,.2); }
-.cover-none::before { background: transparent; }
-.cover-none input, .cover-none select, .cover-none span { color: inherit !important; text-shadow: none; }
+/* Real photographic title covers. The photo is the actual background (not a colored gradient). */
+.note-cover, .note-card-cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: #334155;
+  background-size: cover;
+  background-position: center 48%;
+  background-repeat: no-repeat;
+}
+.note-cover::before, .note-card-cover::before { content: none !important; }
 
+.cover-sea {
+  background-image: linear-gradient(90deg,rgba(0,20,35,.30),rgba(0,20,35,.04)),url('https://images.unsplash.com/photo-1754454921425-3d71804ff5ee?auto=format&fit=crop&fm=jpg&w=1600&q=85');
+}
+.cover-forest {
+  background-image: linear-gradient(90deg,rgba(4,25,12,.34),rgba(4,25,12,.03)),url('https://images.unsplash.com/photo-1682904554594-8c5c00822e82?auto=format&fit=crop&fm=jpg&w=1600&q=85');
+}
+.cover-space {
+  background-image: linear-gradient(90deg,rgba(5,5,20,.30),rgba(5,5,20,.04)),url('https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=1600&q=85');
+}
+.cover-sunrise {
+  background-image: linear-gradient(90deg,rgba(45,22,8,.28),rgba(45,22,8,.03)),url('https://assets.cntraveller.in/photos/67ffa354e6f2bf1f68362422/master/w_1600%2Cc_limit/Chiang%2520Dao_Thailand_150425_GettyImages-1287431857.jpg');
+}
+.cover-mist {
+  background-image: linear-gradient(90deg,rgba(18,30,45,.30),rgba(18,30,45,.03)),url('https://www.srilanka-spirit.com/images/destinations/kosgoda.jpg');
+}
+.cover-none { background: transparent; border: 1px solid rgba(120,120,120,.2); }
+.cover-none input, .cover-none select, .cover-none span { color: inherit !important; text-shadow: none; }
 
 /* Floating text insertion magnifier, shown only while positioning the caret */
 .note-caret-magnifier {
