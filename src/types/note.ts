@@ -32,6 +32,7 @@ export type FontFamilyId =
 
 export type FontSizeId = 'sm' | 'base' | 'lg' | 'xl';
 export type TextAlignId = 'right' | 'center' | 'left';
+export type PaperStyleId = 'plain' | 'ruled' | 'classic' | 'grid' | 'dots' | 'modern';
 export type TableAccentId = 'teal' | 'slate' | 'amber' | 'rose' | 'indigo' | 'emerald';
 
 export interface NoteTableRow {
@@ -69,6 +70,7 @@ export interface NoteItem {
   fontFamily: FontFamilyId;
   fontSize: FontSizeId;
   textAlign: TextAlignId;
+  paperStyle?: PaperStyleId;
   category: string;
   isPinned: boolean;
   isArchived: boolean;
