@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { SpeechRecognition } from '@capacitor-community/speech-recognition';
 
 interface OfflineSpeechPlugin {
   startRecognition(): Promise<void>;
@@ -330,11 +329,6 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
                         await speechListenerRef.current.remove().catch(() => {});
                         speechListenerRef.current = null;
                       }
-                      const permission = await SpeechRecognition.requestPermissions();
-                      if (permission.speechRecognition !== 'granted') {
-                        throw new Error('permission');
-                      }
-
                       speechBaseTextRef.current = table.rows.find((r) => r.id === row.id)?.job ?? '';
                       speechFinalTextRef.current = '';
                       const listener = await OfflineSpeech.addListener('speechResult', (event) => {
