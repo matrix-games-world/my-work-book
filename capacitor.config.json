@@ -1,5 +1,12 @@
 {
   "appId": "com.matrixgamesworld.myworkbook",
   "appName": "My Workbook",
-  "webDir": "dist"
+  "webDir": "dist",
+  "plugins": {
+    "FirebaseAuthentication": {
+      "providers": [
+        "google.com"
+      ]
+    }
+  }
 }
