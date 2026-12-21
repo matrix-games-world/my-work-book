@@ -18,6 +18,7 @@ import {
   LayoutGrid,
   List,
   LogOut,
+  Menu,
   Moon,
   Plus,
   RefreshCw,
@@ -614,23 +615,43 @@ export default function App() {
             <button
               type="button"
               onClick={() => setAccountMenuOpen((prev) => !prev)}
-              aria-label={user ? 'حسابك ومزامنة السحابة' : 'تسجيل الدخول للمزامنة'}
+              aria-label="فتح القائمة الجانبية"
               className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl hover:bg-stone-200/70 dark:hover:bg-stone-800 transition-colors"
             >
-              {user ? (
-                <Cloud className="w-5 h-5 text-teal-700 dark:text-teal-400" />
-              ) : (
-                <CloudOff className="w-5 h-5 text-stone-500 dark:text-stone-400" />
-              )}
+              <Menu className="w-6 h-6 text-stone-700 dark:text-stone-200" />
             </button>
 
             {accountMenuOpen && (
               <>
                 <div
-                  className="fixed inset-0 z-40"
+                  className="fixed inset-0 z-40 bg-black/40"
                   onClick={() => setAccountMenuOpen(false)}
                 />
-                <div className="absolute left-0 top-12 z-50 w-64 rounded-2xl bg-white dark:bg-[#1C1C19] border border-stone-200 dark:border-stone-700 shadow-xl p-4 space-y-3">
+                <aside
+                  dir="rtl"
+                  className="fixed right-0 top-0 bottom-0 z-50 w-80 max-w-[88vw] overflow-y-auto bg-white dark:bg-[#1C1C19] border-l border-stone-200 dark:border-stone-700 shadow-2xl p-4 pt-safe space-y-4 animate-in slide-in-from-right duration-200"
+                  aria-label="القائمة الجانبية"
+                >
+                  <div className="flex items-center justify-between gap-3 pb-3 border-b border-stone-200 dark:border-stone-800">
+                    <div className="flex items-center gap-2">
+                      <div className="w-9 h-9 rounded-xl overflow-hidden bg-teal-700 flex items-center justify-center">
+                        {!iconFailed ? (
+                          <img src={APP_ICON_PATH} alt="My Workbook" className="w-full h-full object-cover" />
+                        ) : (
+                          <Table2 className="w-4 h-4 text-white" />
+                        )}
+                      </div>
+                      <div className="font-extrabold text-stone-900 dark:text-white">My Workbook</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setAccountMenuOpen(false)}
+                      aria-label="إغلاق القائمة"
+                      className="min-h-[40px] min-w-[40px] rounded-xl inline-flex items-center justify-center hover:bg-stone-100 dark:hover:bg-stone-800"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
                   <div className="space-y-2 border-b border-stone-200 dark:border-stone-800 pb-3">
                     <button
                       type="button"
@@ -705,7 +726,7 @@ export default function App() {
                       </button>
                     </>
                   )}
-                </div>
+                </aside>
               </>
             )}
           </div>
