@@ -112,6 +112,34 @@ jobs:
           printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
       - name: Sync Capacitor
         run: npx cap sync android
+      - name: Force the matching launcher icon after Capacitor sync
+        run: |
+          npm install --no-save sharp
+          node --input-type=module <<'NODE'
+          import sharp from 'sharp';
+          import { mkdir } from 'node:fs/promises';
+          const sizes = { 'mipmap-mdpi':48, 'mipmap-hdpi':72, 'mipmap-xhdpi':96, 'mipmap-xxhdpi':144, 'mipmap-xxxhdpi':192 };
+          for (const [folder,size] of Object.entries(sizes)) {
+            const dir = `android/app/src/main/res/${folder}`;
+            await mkdir(dir,{recursive:true});
+            await sharp('public/app-icon.svg').resize(size,size).png().toFile(`${dir}/ic_launcher.png`);
+            await sharp('public/app-icon.svg').resize(size,size).png().toFile(`${dir}/ic_launcher_round.png`);
+          }
+          await mkdir('android/app/src/main/res/drawable-nodpi',{recursive:true});
+          await sharp('public/app-icon.svg').resize(432,432).png().toFile('android/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png');
+          NODE
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          s = re.sub(r'android:icon="[^"]+"', 'android:icon="@mipmap/ic_launcher"', s, count=1)
+          if 'android:roundIcon=' in s:
+              s = re.sub(r'android:roundIcon="[^"]+"', 'android:roundIcon="@mipmap/ic_launcher_round"', s, count=1)
+          else:
+              s = s.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"', 1)
+          p.write_text(s)
+          PY
       - name: Configure native in-app APK installer
         run: |
           python3 - <<'PY'
