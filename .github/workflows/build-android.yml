@@ -143,7 +143,9 @@ jobs:
           import com.getcapacitor.Plugin;
           import com.getcapacitor.PluginCall;
           import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.PermissionState;
           import com.getcapacitor.annotation.CapacitorPlugin;
+          import com.getcapacitor.annotation.Permission;
           import java.io.File;
 
           @CapacitorPlugin(name = "ApkInstaller")
@@ -376,7 +378,7 @@ jobs:
           import java.util.zip.ZipEntry;
           import java.util.zip.ZipInputStream;
 
-          @CapacitorPlugin(name = "OfflineSpeech")
+          @CapacitorPlugin(name = "OfflineSpeech", permissions = { @Permission(alias = "microphone", strings = { Manifest.permission.RECORD_AUDIO }) })
           public class OfflineSpeechPlugin extends Plugin {
               private static final String MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-ar-mgb2-0.4.zip";
               private static final String MODEL_DIR = "offline-speech/vosk-model-ar-mgb2-0.4";
@@ -709,6 +711,23 @@ jobs:
 
               @PluginMethod
               public void startRecognition(PluginCall call) {
+                  if (getPermissionState("microphone") != PermissionState.GRANTED) {
+                      requestPermissionForAlias("microphone", call, "startRecognitionAfterPermission");
+                      return;
+                  }
+                  startRecognitionInternal(call);
+              }
+
+              @com.getcapacitor.annotation.PermissionCallback
+              private void startRecognitionAfterPermission(PluginCall call) {
+                  if (getPermissionState("microphone") != PermissionState.GRANTED) {
+                      call.reject("إذن الميكروفون غير ممنوح للتطبيق.");
+                      return;
+                  }
+                  startRecognitionInternal(call);
+              }
+
+              private void startRecognitionInternal(PluginCall call) {
                   if (!isModelReady()) {
                       call.reject("محرك المايك الأوفلاين غير مُحمّل. نزّله من القائمة الجانبية أولًا.");
                       return;
