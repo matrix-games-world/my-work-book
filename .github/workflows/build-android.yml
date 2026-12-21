@@ -31,14 +31,14 @@ jobs:
           tags = subprocess.check_output(["git", "tag", "--list", "v*"], text=True).splitlines()
           versions = []
           for tag in tags:
-              match = re.fullmatch(r"v(\\d+)\\.(\\d+)\\.(\\d+)", tag)
+              match = re.fullmatch(r"v(\d+)\\.(\d+)\\.(\d+)", tag)
               if match:
                   versions.append(tuple(map(int, match.groups())))
           current = max(versions) if versions else (1, 1, 2)
           major, minor, patch = current
           next_version = f"{major}.{minor}.{patch + 1}"
           with open(os.environ["GITHUB_ENV"], "a") as env:
-              env.write(f"APP_VERSION={next_version}\\n")
+              env.write(f"APP_VERSION={next_version}\n")
           print(f"Next My Workbook version: {next_version}")
           PY
       - name: Set up Node.js
