@@ -583,7 +583,7 @@ export default function App() {
 
           {/* Compact Utility Actions */}
           <div className="flex items-center gap-0.5 shrink-0 relative">
-            <PWAInstallButton compact />
+            <div className="hidden sm:block"><PWAInstallButton compact /></div>
 
             <button
               type="button"
@@ -610,21 +610,6 @@ export default function App() {
                 <List className="w-5 h-5" />
               ) : (
                 <LayoutGrid className="w-5 h-5" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                updatePrefs({ theme: prefs.theme === 'dark' ? 'light' : 'dark' })
-              }
-              aria-label={prefs.theme === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي'}
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/70 dark:hover:bg-stone-800 transition-colors"
-            >
-              {prefs.theme === 'dark' ? (
-                <Sun className="w-5 h-5" />
-              ) : (
-                <Moon className="w-5 h-5" />
               )}
             </button>
 
@@ -668,6 +653,17 @@ export default function App() {
                       <X className="w-5 h-5" />
                     </button>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => updatePrefs({ theme: prefs.theme === 'dark' ? 'light' : 'dark' })}
+                    className="w-full min-h-[44px] px-3 flex items-center justify-between gap-3 rounded-xl text-sm font-semibold text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                  >
+                    <span className="flex items-center gap-2">
+                      {prefs.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                      <span>{prefs.theme === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي'}</span>
+                    </span>
+                    <span className="text-xs text-stone-500 dark:text-stone-400">{prefs.theme === 'dark' ? 'مفعّل' : 'متاح'}</span>
+                  </button>
                   <div className="space-y-2 border-b border-stone-200 dark:border-stone-800 pb-3">
                     <button
                       type="button"
