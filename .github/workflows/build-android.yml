@@ -872,6 +872,8 @@ jobs:
           })
           public class OnlineSpeechPlugin extends Plugin {
               private SpeechRecognizer recognizer;
+              private Intent recognitionIntent;
+              private boolean listening = false;
 
               @PluginMethod
               public void startRecognition(PluginCall call) {
@@ -917,11 +919,17 @@ jobs:
                                   : error == SpeechRecognizer.ERROR_NO_MATCH
                                       ? "لم أتعرف على الكلام، حاول التحدث بوضوح."
                                       : "تعذر تشغيل المايك الأونلاين. تأكد من توفر خدمة التعرف على الكلام.";
-                              send("", false, false, message);
+                              if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                                  restartListening();
+                              } else {
+                                  listening = false;
+                                  send("", false, false, message);
+                              }
                           }
                           @Override public void onResults(Bundle results) {
                               ArrayList<String> matches = results == null ? null : results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                               if (matches != null && !matches.isEmpty()) send(matches.get(0), false, true, null);
+                              restartListening();
                           }
                           @Override public void onPartialResults(Bundle results) {
                               ArrayList<String> matches = results == null ? null : results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
@@ -929,19 +937,32 @@ jobs:
                           }
                           @Override public void onEvent(int eventType, Bundle params) {}
                       });
-                      Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-                      intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-                      intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-EG");
-                      intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-EG");
-                      intent.putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false);
-                      intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-                      intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false);
-                      intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
-                      recognizer.startListening(intent);
+                      recognitionIntent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                      recognitionIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                      recognitionIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-EG");
+                      recognitionIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-EG");
+                      recognitionIntent.putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false);
+                      recognitionIntent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+                      recognitionIntent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false);
+                      recognitionIntent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                      listening = true;
+                      recognizer.startListening(recognitionIntent);
                       call.resolve();
                   } catch (Exception error) {
                       stopNow();
                       call.reject(error.getMessage() == null ? "تعذر بدء المايك الأونلاين" : error.getMessage(), error);
+                  }
+              }
+
+              private void restartListening() {
+                  if (listening && recognizer != null && recognitionIntent != null) {
+                      try { recognizer.startListening(recognitionIntent); }
+                      catch (Exception error) {
+                          listening = false;
+                          JSObject data = new JSObject();
+                          data.put("error", "تعذر مواصلة الاستماع. حاول مرة أخرى.");
+                          notifyListeners("onlineSpeechResult", data);
+                      }
                   }
               }
 
@@ -952,6 +973,7 @@ jobs:
               }
 
               private void stopNow() {
+                  listening = false;
                   if (recognizer != null) {
                       try { recognizer.cancel(); } catch (Exception ignored) {}
                       try { recognizer.destroy(); } catch (Exception ignored) {}
