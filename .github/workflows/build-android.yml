@@ -533,6 +533,289 @@ jobs:
               raise SystemExit("Could not register offline speech plugin")
           main.write_text(code)
           PY
+      - name: Enable native offline Vosk speech recognition
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          app_gradle = Path("android/app/build.gradle")
+          gradle = app_gradle.read_text()
+          if "com.alphacephei:vosk-android" not in gradle:
+              gradle, count = re.subn(
+                  r"(dependencies\\s*\\{)",
+                  r"\\1\\n    implementation 'com.alphacephei:vosk-android:0.3.70'",
+                  gradle, count=1
+              )
+              if count != 1:
+                  raise SystemExit("Could not add Vosk Android dependency")
+              app_gradle.write_text(gradle)
+
+          app_id = "com.matrixgamesworld.myworkbook"
+          package_path = Path("android/app/src/main/java") / Path(*app_id.split("."))
+          plugin = r"""package com.matrixgamesworld.myworkbook;
+
+          import android.content.pm.PackageManager;
+          import android.Manifest;
+          import androidx.core.content.ContextCompat;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import org.json.JSONObject;
+          import org.vosk.Model;
+          import org.vosk.Recognizer;
+          import org.vosk.android.RecognitionListener;
+          import org.vosk.android.SpeechService;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.util.zip.ZipEntry;
+          import java.util.zip.ZipInputStream;
+
+          @CapacitorPlugin(name = "OfflineSpeech")
+          public class OfflineSpeechPlugin extends Plugin {
+              private static final String MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-ar-mgb2-0.4.zip";
+              private static final String MODEL_DIR = "offline-speech/vosk-model-ar-mgb2-0.4";
+              private Model model;
+              private Recognizer recognizer;
+              private SpeechService speechService;
+              private final Object lock = new Object();
+
+              private File modelDirectory() {
+                  return new File(getContext().getFilesDir(), MODEL_DIR);
+              }
+
+              private boolean isModelReady() {
+                  File root = modelDirectory();
+                  return new File(root, "am/final.mdl").isFile()
+                      && new File(root, "conf/mfcc.conf").isFile()
+                      && new File(root, "graph/Gr.fst").isFile()
+                      && new File(root, "graph/HCLr.fst").isFile()
+                      && new File(root, "graph/words.txt").isFile();
+              }
+
+              private long directorySize(File file) {
+                  if (file == null || !file.exists()) return 0;
+                  if (file.isFile()) return file.length();
+                  long total = 0;
+                  File[] children = file.listFiles();
+                  if (children != null) for (File child : children) total += directorySize(child);
+                  return total;
+              }
+
+              @PluginMethod
+              public void getModelStatus(PluginCall call) {
+                  boolean ready = isModelReady();
+                  JSObject result = new JSObject();
+                  result.put("downloaded", ready);
+                  result.put("sizeBytes", ready ? directorySize(modelDirectory()) : 0);
+                  call.resolve(result);
+              }
+
+              @PluginMethod
+              public void downloadModel(PluginCall call) {
+                  if (isModelReady()) {
+                      JSObject result = new JSObject();
+                      result.put("downloaded", true);
+                      result.put("sizeBytes", directorySize(modelDirectory()));
+                      call.resolve(result);
+                      return;
+                  }
+                  call.setKeepAlive(true);
+                  new Thread(() -> {
+                      File base = new File(getContext().getFilesDir(), "offline-speech");
+                      File temp = new File(base, "vosk-model-ar-mgb2-0.4.partial");
+                      File target = modelDirectory();
+                      HttpURLConnection connection = null;
+                      try {
+                          if (!base.exists() && !base.mkdirs()) throw new Exception("تعذر تجهيز مساحة تخزين المحرك");
+                          deleteRecursively(temp);
+                          connection = (HttpURLConnection) new URL(MODEL_URL).openConnection();
+                          connection.setConnectTimeout(30000);
+                          connection.setReadTimeout(120000);
+                          connection.setInstanceFollowRedirects(true);
+                          connection.setRequestProperty("User-Agent", "MyWorkbook-Android");
+                          connection.connect();
+                          int response = connection.getResponseCode();
+                          if (response < 200 || response >= 300) throw new Exception("فشل الاتصال بمصدر المحرك: " + response);
+                          long total = connection.getContentLengthLong();
+                          long received = 0;
+                          String rootPrefix = null;
+                          byte[] buffer = new byte[64 * 1024];
+                          try (InputStream raw = connection.getInputStream(); ZipInputStream zip = new ZipInputStream(raw)) {
+                              ZipEntry entry;
+                              while ((entry = zip.getNextEntry()) != null) {
+                                  String name = entry.getName();
+                                  if (rootPrefix == null) {
+                                      int slash = name.indexOf('/');
+                                      rootPrefix = slash >= 0 ? name.substring(0, slash + 1) : "";
+                                  }
+                                  String relative = name.startsWith(rootPrefix) ? name.substring(rootPrefix.length()) : name;
+                                  if (!relative.isEmpty()) {
+                                      File output = new File(temp, relative);
+                                      String rootPath = temp.getCanonicalPath() + File.separator;
+                                      String outputPath = output.getCanonicalPath();
+                                      if (!outputPath.startsWith(rootPath)) throw new Exception("ملف غير آمن داخل حزمة المحرك");
+                                      if (entry.isDirectory()) {
+                                          if (!output.exists() && !output.mkdirs()) throw new Exception("تعذر إنشاء مجلد المحرك");
+                                      } else {
+                                          File parent = output.getParentFile();
+                                          if (parent != null && !parent.exists() && !parent.mkdirs()) throw new Exception("تعذر إنشاء مجلد ملفات المحرك");
+                                          try (FileOutputStream out = new FileOutputStream(output)) {
+                                              int count;
+                                              while ((count = zip.read(buffer)) != -1) {
+                                                  out.write(buffer, 0, count);
+                                                  received += count;
+                                                  if (total > 0 && received % (1024 * 1024) < buffer.length) {
+                                                      JSObject progress = new JSObject();
+                                                      progress.put("progress", Math.min(99, (int) (received * 100 / total)));
+                                                      notifyListeners("modelDownloadProgress", progress);
+                                                  }
+                                              }
+                                          }
+                                      }
+                                  }
+                                  zip.closeEntry();
+                              }
+                          }
+                          if (!new File(temp, "am/final.mdl").isFile()
+                              || !new File(temp, "conf/mfcc.conf").isFile()
+                              || !new File(temp, "graph/Gr.fst").isFile()
+                              || !new File(temp, "graph/HCLr.fst").isFile()
+                              || !new File(temp, "graph/words.txt").isFile()) {
+                              throw new Exception("ملف محرك الصوت غير مكتمل أو غير متوافق");
+                          }
+                          deleteRecursively(target);
+                          if (!temp.renameTo(target)) throw new Exception("تعذر حفظ المحرك في مساحة التطبيق الدائمة");
+                          JSObject progress = new JSObject();
+                          progress.put("progress", 100);
+                          notifyListeners("modelDownloadProgress", progress);
+                          JSObject result = new JSObject();
+                          result.put("downloaded", true);
+                          result.put("sizeBytes", directorySize(target));
+                          call.resolve(result);
+                      } catch (Exception error) {
+                          deleteRecursively(temp);
+                          call.reject(error.getMessage() == null ? "تعذر تنزيل محرك الصوت" : error.getMessage(), error);
+                      } finally {
+                          if (connection != null) connection.disconnect();
+                      }
+                  }, "offline-arabic-model-download").start();
+              }
+
+              @PluginMethod
+              public void startRecognition(PluginCall call) {
+                  if (!isModelReady()) {
+                      call.reject("محرك المايك الأوفلاين غير مُحمّل. نزّله من القائمة الجانبية أولًا.");
+                      return;
+                  }
+                  if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                      call.reject("إذن الميكروفون غير ممنوح للتطبيق.");
+                      return;
+                  }
+                  synchronized (lock) {
+                      if (speechService != null) {
+                          call.reject("الميكروفون يعمل بالفعل.");
+                          return;
+                      }
+                  }
+                  new Thread(() -> {
+                      try {
+                          synchronized (lock) {
+                              if (model == null) model = new Model(modelDirectory().getAbsolutePath());
+                              recognizer = new Recognizer(model, 16000.0f);
+                              speechService = new SpeechService(recognizer, 16000.0f);
+                              boolean started = speechService.startListening(new RecognitionListener() {
+                                  @Override public void onPartialResult(String hypothesis) {
+                                      emitSpeech(hypothesis, true, false);
+                                  }
+                                  @Override public void onResult(String hypothesis) {
+                                      emitSpeech(hypothesis, false, true);
+                                  }
+                                  @Override public void onFinalResult(String hypothesis) {
+                                      emitSpeech(hypothesis, false, true);
+                                  }
+                                  @Override public void onError(Exception exception) {
+                                      JSObject event = new JSObject();
+                                      event.put("error", exception.getMessage() == null ? "تعذر تشغيل الميكروفون" : exception.getMessage());
+                                      notifyListeners("speechResult", event);
+                                      releaseSpeech();
+                                  }
+                                  @Override public void onTimeout() {
+                                      // No timeout is configured; keep listening until the user stops.
+                                  }
+                              });
+                              if (!started) throw new Exception("تعذر بدء الاستماع.");
+                          }
+                          call.resolve();
+                      } catch (Exception error) {
+                          releaseSpeech();
+                          call.reject(error.getMessage() == null ? "تعذر تهيئة محرك الصوت" : error.getMessage(), error);
+                      }
+                  }, "offline-arabic-speech-start").start();
+              }
+
+              private void emitSpeech(String hypothesis, boolean partial, boolean isFinal) {
+                  try {
+                      JSONObject source = new JSONObject(hypothesis);
+                      String text = source.optString(partial ? "partial" : "text", "").trim();
+                      if (text.isEmpty()) return;
+                      JSObject event = new JSObject();
+                      event.put("text", text);
+                      event.put("isPartial", partial);
+                      event.put("isFinal", isFinal);
+                      notifyListeners("speechResult", event);
+                  } catch (Exception ignored) {}
+              }
+
+              @PluginMethod
+              public void stopRecognition(PluginCall call) {
+                  releaseSpeech();
+                  call.resolve();
+              }
+
+              private void releaseSpeech() {
+                  synchronized (lock) {
+                      if (speechService != null) {
+                          try { speechService.stop(); } catch (Exception ignored) {}
+                          try { speechService.shutdown(); } catch (Exception ignored) {}
+                          speechService = null;
+                      }
+                      if (recognizer != null) {
+                          try { recognizer.close(); } catch (Exception ignored) {}
+                          recognizer = null;
+                      }
+                  }
+              }
+
+              private void deleteRecursively(File file) {
+                  if (file == null || !file.exists()) return;
+                  if (file.isDirectory()) {
+                      File[] children = file.listFiles();
+                      if (children != null) for (File child : children) deleteRecursively(child);
+                  }
+                  file.delete();
+              }
+
+              @Override
+              protected void handleOnDestroy() {
+                  releaseSpeech();
+                  synchronized (lock) {
+                      if (model != null) {
+                          try { model.close(); } catch (Exception ignored) {}
+                          model = null;
+                      }
+                  }
+                  super.handleOnDestroy();
+              }
+          }
+          """
+          (package_path / "OfflineSpeechPlugin.java").write_text(plugin)
+          PY
       - name: Set Android app version
         env:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
