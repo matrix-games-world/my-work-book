@@ -5,15 +5,15 @@ import { type FirestoreErrorInfo, OperationType } from '../types/note';
 
 const env = import.meta.env;
 const firebaseConfig = {
-  apiKey: env.VITE_FIREBASE_API_KEY || 'not-configured',
-  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || 'localhost',
-  projectId: env.VITE_FIREBASE_PROJECT_ID || 'my-workbook-local-only',
-  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || '',
-  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
-  appId: env.VITE_FIREBASE_APP_ID || 'local-only',
+  apiKey: 'AIzaSyCs1sQr-7xXU8N29I8C8SEfx3uEeiWuK_8',
+  authDomain: 'my-workbook-cb8db.firebaseapp.com',
+  projectId: 'my-workbook-cb8db',
+  storageBucket: 'my-workbook-cb8db.firebasestorage.app',
+  messagingSenderId: '121057635125',
+  appId: '1:121057635125:web:d20b6371801d1a4bbfba7c',
 };
 export const isFirebaseConfigured = Boolean(
-  env.VITE_FIREBASE_API_KEY && env.VITE_FIREBASE_PROJECT_ID && env.VITE_FIREBASE_APP_ID
+  firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId
 );
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
