@@ -13,15 +13,16 @@ interface NoteCardProps {
   note: NoteItem;
   onOpen: (note: NoteItem) => void;
   onTogglePin: (note: NoteItem) => void;
+  compact?: boolean;
 }
 
-export const NoteCard: React.FC<NoteCardProps> = ({ note, onOpen, onTogglePin }) => {
+export const NoteCard: React.FC<NoteCardProps> = ({ note, onOpen, onTogglePin, compact = false }) => {
   const colorOpt = NOTE_COLOR_MAP[note.color] ?? NOTE_COLOR_MAP.paper;
   const fontOpt = FONT_MAP[note.fontFamily] ?? FONT_MAP.cairo;
   const textColorOpt = TEXT_COLOR_MAP[note.textColor] ?? TEXT_COLOR_MAP.ink;
 
   const doneCount = note.checklists.filter((c) => c.checked).length;
-  const previewChecks = note.checklists.slice(0, 3);
+  const previewChecks = note.checklists.slice(0, compact ? 2 : 3);
   const firstTable = note.tables[0];
 
   return (
@@ -35,12 +36,12 @@ export const NoteCard: React.FC<NoteCardProps> = ({ note, onOpen, onTogglePin })
           onOpen(note);
         }
       }}
-      className={`group relative rounded-2xl border ${colorOpt.cardClass} ${colorOpt.borderClass} p-4 cursor-pointer transition-transform duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 flex flex-col gap-3`}
+      className={`group relative rounded-2xl border ${colorOpt.cardClass} ${colorOpt.borderClass} ${compact ? 'aspect-square overflow-hidden p-3 gap-2' : 'p-4 gap-3'} cursor-pointer transition-transform duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 flex flex-col`}
     >
       {/* Top Row: Title + quiet pin trigger */}
       <div className="flex items-start justify-between gap-2">
         <h3
-          className={`text-base font-bold leading-snug line-clamp-2 min-w-0 flex-1 ${textColorOpt.className}`}
+          className={`${compact ? 'text-sm' : 'text-base'} font-bold leading-snug line-clamp-2 min-w-0 flex-1 ${textColorOpt.className}`}
           style={{ fontFamily: fontOpt.cssFamily }}
         >
           {note.title.trim() || (firstTable ? firstTable.title || 'جدول جديد' : 'نوتة بدون عنوان')}
@@ -65,7 +66,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({ note, onOpen, onTogglePin })
       {/* Plain Text Preview */}
       {note.plainText.trim() && (
         <p
-          className={`text-sm leading-relaxed opacity-85 line-clamp-4 break-words ${textColorOpt.className}`}
+          className={`${compact ? 'text-xs line-clamp-3' : 'text-sm line-clamp-4'} leading-relaxed opacity-85 break-words ${textColorOpt.className}`}
           style={{ fontFamily: fontOpt.cssFamily }}
         >
           {note.plainText}
@@ -101,7 +102,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({ note, onOpen, onTogglePin })
       )}
 
       {/* Clean Unboxed Metadata Footer (Zero Pills) */}
-      <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-stone-500 dark:text-stone-400 pt-1 border-t border-black/5 dark:border-white/5 mt-auto">
+      <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 ${compact ? 'text-[9px]' : 'text-[11px]'} text-stone-500 dark:text-stone-400 pt-1 border-t border-black/5 dark:border-white/5 mt-auto">
         <span className="tabular-nums">{formatRelativeArabicDate(note.updatedAtMs)}</span>
         {note.tables.length > 0 && (
           <>
