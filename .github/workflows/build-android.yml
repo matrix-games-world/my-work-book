@@ -545,7 +545,7 @@ jobs:
               marker = "dependencies {"
               if marker not in gradle:
                   raise SystemExit("Could not find Android dependencies block")
-              gradle = gradle.replace(marker, marker + "\\n    implementation 'com.alphacephei:vosk-android:0.3.70'", 1)
+              gradle = gradle.replace(marker, marker + "\n    implementation 'com.alphacephei:vosk-android:0.3.70'", 1)
               count = 1
               if count != 1:
                   raise SystemExit("Could not add Vosk Android dependency")
