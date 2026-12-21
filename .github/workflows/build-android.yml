@@ -11,7 +11,7 @@ on:
       - '.github/workflows/build-android.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -34,6 +34,8 @@ jobs:
       - name: Install web dependencies
         run: npm install --no-audit --no-fund
       - name: Build web app
+        env:
+          VITE_APP_VERSION: 1.0.${{ github.run_number }}
         run: npm run build
       - name: Add Android platform
         run: npx cap add android
@@ -48,6 +50,23 @@ jobs:
           printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
       - name: Sync Capacitor
         run: npx cap sync android
+      - name: Set Android app version
+        env:
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          p = Path("android/app/build.gradle")
+          s = p.read_text()
+          version_code = int(os.environ["GITHUB_RUN_NUMBER"])
+          version_name = f"1.0.{version_code}"
+          s, code_count = re.subn(r"versionCode\\s+\\d+", f"versionCode {version_code}", s, count=1)
+          s, name_count = re.subn(r'versionName\\s+"[^"]+"', f'versionName "{version_name}"', s, count=1)
+          if code_count != 1 or name_count != 1:
+              raise SystemExit("Could not set Android versionCode/versionName")
+          p.write_text(s)
+          PY
       - name: Install fixed Android signing key
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -92,6 +111,18 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           keytool -list -v -keystore android/app/myworkbook-release.jks -alias "$ANDROID_KEY_ALIAS" -storepass "$ANDROID_KEYSTORE_PASSWORD" | grep -E 'SHA1:|SHA-1:'
+      - name: Prepare release APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk My-Workbook.apk
+      - name: Publish update release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: My Workbook v1.0.${{ github.run_number }}
+          files: My-Workbook.apk
+          make_latest: true
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
