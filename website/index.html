@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101b19">
+<meta name="description" content="My Workbook — دفتر شغلك وملاحظاتك في مكان واحد. سجّل الشغل والعدد والسعر، واحفظ ملاحظاتك وزامنها بأمان.">
+<meta property="og:title" content="My Workbook | دفتر شغلك في جيبك">
+<meta property="og:description" content="نظّم شغلك وملاحظاتك، واحسب إجمالياتك بسهولة.">
+<title>My Workbook | دفتر شغلك في جيبك</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f7f5;--ink:#10211e;--muted:#61716d;--green:#087e70;--mint:#c9f4e8;--gold:#f5c66b;--card:#fff;--line:#e2ebe6}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:Cairo,system-ui,sans-serif}a{color:inherit;text-decoration:none}.wrap{width:min(1120px,calc(100% - 36px));margin:auto}
+header{height:78px;display:flex;align-items:center;justify-content:space-between}.brand{display:flex;align-items:center;gap:12px;font-weight:900;font-size:20px;direction:ltr}.logo{width:44px;height:44px;border-radius:15px;background:linear-gradient(145deg,#0c8c7b,#07574f);display:grid;place-items:center;color:#fff;box-shadow:0 8px 20px #087e7033}.logo svg{width:25px}.nav{display:flex;align-items:center;gap:24px;color:var(--muted);font-size:14px}.nav a:hover{color:var(--green)}.navbtn{background:#e4f5ef;color:#087e70;padding:10px 17px;border-radius:13px;font-weight:800}
+.hero{position:relative;overflow:hidden;border-radius:32px;background:radial-gradient(circle at 12% 20%,#2a9a86 0,transparent 28%),linear-gradient(125deg,#102b27,#0e5148 65%,#0a7668);color:#fff;padding:70px 7%;min-height:490px;display:grid;grid-template-columns:1.2fr .8fr;align-items:center;gap:35px;box-shadow:0 24px 60px #0b5e4c26}
+.hero:before{content:"";position:absolute;width:360px;height:360px;border:1px solid #ffffff20;border-radius:50%;left:-130px;bottom:-210px}.eyebrow{display:inline-flex;align-items:center;gap:8px;background:#ffffff18;border:1px solid #ffffff24;padding:7px 13px;border-radius:30px;font-size:13px;color:#d6fff2}.dot{width:7px;height:7px;border-radius:50%;background:#78edc2;box-shadow:0 0 0 5px #78edc222}
+h1{font-size:clamp(36px,5vw,62px);line-height:1.25;margin:20px 0 15px;font-weight:900;letter-spacing:-1.5px}.hero p{font-size:17px;line-height:2;color:#d8eae5;max-width:580px;margin:0 0 27px}.actions{display:flex;gap:12px;flex-wrap:wrap}.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:14px 22px;border-radius:15px;font-family:inherit;font-weight:800;font-size:15px;border:0;cursor:pointer;transition:.2s}.btn:hover{transform:translateY(-2px)}.primary{background:#f7cb72;color:#23332e;box-shadow:0 10px 25px #071b183b}.secondary{border:1px solid #ffffff55;color:#fff;background:#ffffff12}.smallnote{font-size:12px;color:#c2d8d1;margin-top:14px}
+.phone-area{display:grid;place-items:center;position:relative;min-height:350px}.halo{position:absolute;width:310px;height:310px;border-radius:50%;background:#b5f3d51c;border:1px solid #ffffff22}.phone{position:relative;width:228px;height:365px;border:7px solid #14231f;border-radius:34px;background:#f8fbf9;box-shadow:0 25px 55px #061c19a6;transform:rotate(-5deg);padding:17px 13px;color:#15312b}.phone-top{height:9px;width:60px;border-radius:10px;background:#d8e4df;margin:0 auto 18px}.phone-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:900}.pill{background:#e2f6ed;color:#087e70;border-radius:8px;padding:4px 7px;font-size:9px}.paper{margin-top:15px;background:#fff;border:1px solid #e7eee9;border-radius:13px;padding:12px;box-shadow:0 5px 15px #173d3010}.paper h3{margin:0 0 10px;font-size:12px}.rowline{height:8px;border-radius:8px;background:#e9f0ec;margin:8px 0}.rowline:nth-child(3){width:75%}.rowline:nth-child(4){width:88%}.mini-table{margin-top:13px;border:1px solid #e5eee8;border-radius:9px;overflow:hidden;font-size:9px}.mini-table div{display:grid;grid-template-columns:1.3fr .6fr .7fr;padding:8px 5px;border-bottom:1px solid #e9efeb}.mini-table div:first-child{background:#e8f6ef;font-weight:800}.total{margin-top:12px;background:#0c7668;color:white;padding:10px;border-radius:9px;font-size:10px;display:flex;justify-content:space-between}.float{position:absolute;background:white;color:#17352e;border-radius:13px;padding:10px 14px;box-shadow:0 12px 25px #071b1838;font-size:12px;font-weight:800}.float.one{top:45px;right:-5px}.float.two{bottom:35px;left:-8px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin:24px 0 65px}.stat{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:17px 20px;display:flex;align-items:center;gap:13px}.stat-icon{width:42px;height:42px;border-radius:13px;background:#e6f6ef;color:var(--green);display:grid;place-items:center;font-size:20px}.stat b{display:block;font-size:14px}.stat span{font-size:12px;color:var(--muted)}
+section{padding:15px 0 65px}.section-title{text-align:center;font-size:30px;font-weight:900;margin:0 0 10px}.section-sub{text-align:center;color:var(--muted);margin:0 auto 30px;max-width:570px;line-height:1.9}.features{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.feature{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px}.feature .ico{font-size:25px;width:49px;height:49px;border-radius:15px;background:#e7f6f0;display:grid;place-items:center;margin-bottom:15px}.feature h3{margin:0 0 7px;font-size:17px}.feature p{margin:0;color:var(--muted);font-size:13px;line-height:1.9}
+.download{background:#e6f4ed;border:1px solid #d4e9df;border-radius:26px;padding:35px;text-align:center;margin-bottom:60px}.download h2{font-size:27px;margin:0 0 8px}.download p{color:var(--muted);margin:0 0 20px}.download .primary{background:#087e70;color:white}.version{font-size:12px;color:var(--muted);margin-top:14px}.status{display:inline-block;margin-top:10px;font-size:12px;color:#087e70}
+footer{background:#102b27;color:#d7e8e2;padding:28px 0;font-size:12px}.foot{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}.foot span{color:#a9c2b9}
+@media(max-width:760px){header{height:68px}.nav a:not(.navbtn){display:none}.hero{grid-template-columns:1fr;padding:42px 25px 28px;gap:5px;text-align:center;border-radius:24px}.hero p{font-size:15px;margin-inline:auto}.actions{justify-content:center}.phone-area{min-height:330px}.phone{transform:rotate(-4deg) scale(.9)}.float.one{right:0}.float.two{left:0}.stats{grid-template-columns:1fr;margin:17px 0 45px;gap:9px}.stat{padding:12px 15px}.features{grid-template-columns:1fr}.section-title{font-size:25px}.download{padding:27px 17px}.foot{justify-content:center;text-align:center}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<a class="brand" href="#"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 6h13M8 9h8M8 13h7"/></svg></span><span>MY WORKBOOK</span></a>
+<nav class="nav"><a href="#features">المميزات</a><a href="#about">عن التطبيق</a><a class="navbtn" href="#download">تحميل التطبيق ↓</a></nav>
+</header>
+<main>
+<div class="hero" id="about">
+<div>
+<div class="eyebrow"><i class="dot"></i> دفتر شغلك… معاك في كل مكان</div>
+<h1>رتّب شغلك.<br>وخلي حساباتك أسهل.</h1>
+<p>My Workbook مساحة بسيطة وأنيقة لتسجيل شغلك وملاحظاتك، متابعة الكميات والأسعار، ومعرفة الإجمالي بضغطة واحدة. كل أدواتك في تطبيق واحد على موبايلك.</p>
+<div class="actions"><a class="btn primary" id="heroDownload" href="#download">⬇ تحميل التطبيق مجانًا</a><a class="btn secondary" href="#features">اكتشف المميزات</a></div>
+<div class="smallnote">متاح لأجهزة أندرويد · التحميل مجاني</div>
+</div>
+<div class="phone-area" aria-label="تصميم توضيحي لشاشة التطبيق">
+<div class="halo"></div><div class="float one">☁️ مزامنة بياناتك</div><div class="float two">✓ حسابات منظمة</div>
+<div class="phone"><div class="phone-top"></div><div class="phone-head"><span>My Workbook</span><span class="pill">دفتر الشغل</span></div><div class="paper"><h3>ملاحظاتي</h3><div class="rowline"></div><div class="rowline"></div><div class="rowline"></div><div class="mini-table"><div><span>الشغل</span><span>العدد</span><span>السعر</span></div><div><span>طلبية جديدة</span><span>12</span><span>30 ق</span></div><div><span>شغل إضافي</span><span>5</span><span>40 ق</span></div></div><div class="total"><span>الإجمالي</span><b>5.60 جنيه</b></div></div><div class="paper"><h3>ملاحظة سريعة</h3><div class="rowline"></div><div class="rowline"></div></div></div>
+</div>
+</div>
+<div class="stats">
+<div class="stat"><div class="stat-icon">📝</div><div><b>دفتر ملاحظات منظم</b><span>كل شغلك في مكان واحد</span></div></div>
+<div class="stat"><div class="stat-icon">☁️</div><div><b>مزامنة سحابية</b><span>مع تسجيل الدخول بحسابك</span></div></div>
+<div class="stat"><div class="stat-icon">🧮</div><div><b>حساب سريع</b><span>الإجمالي بضغطة واحدة</span></div></div>
+</div>
+<section id="features">
+<h2 class="section-title">كل اللي تحتاجه… ببساطة</h2>
+<p class="section-sub">أدوات عملية تساعدك تتابع شغلك اليومي من غير تعقيد.</p>
+<div class="features">
+<article class="feature"><div class="ico">📒</div><h3>ملاحظاتك مرتبة</h3><p>اكتب ملاحظاتك ونظّمها بالألوان، وابحث عنها وقت ما تحتاج.</p></article>
+<article class="feature"><div class="ico">🧾</div><h3>جدول الشغل والحساب</h3><p>سجّل اسم الشغل والعدد وسعر الوحدة بالقروش، واعرف الإجمالي بالجنيه عند الضغط على زر «إجمالي».</p></article>
+<article class="feature"><div class="ico">☁️</div><h3>مزامنة بين أجهزتك</h3><p>سجّل الدخول بحساب Google لمزامنة ملاحظاتك عبر أجهزتك المتصلة بالإنترنت.</p></article>
+<article class="feature"><div class="ico">🌙</div><h3>شكل يناسبك</h3><p>اختار الوضع الفاتح أو الليلي وخلي تجربة الاستخدام مريحة ليك.</p></article>
+<article class="feature"><div class="ico">🧮</div><h3>آلة حاسبة مدمجة</h3><p>احسب بسرعة من داخل التطبيق من غير ما تخرج منه.</p></article>
+<article class="feature"><div class="ico">🔄</div><h3>تحديثات سهلة</h3><p>تحقق من أحدث إصدار وحمّله من داخل التطبيق مباشرة.</p></article>
+</div>
+</section>
+<section id="download">
+<div class="download">
+<h2>ابدأ استخدام My Workbook</h2>
+<p>حمّل أحدث إصدار للأندرويد مجانًا وابدأ نظّم شغلك من النهارده.</p>
+<a class="btn primary" id="downloadButton" href="https://github.com/matrix-games-world/my-work-book/releases/latest" target="_blank" rel="noopener">جاري تجهيز رابط التحميل…</a>
+<div class="version" id="version">جاري التحقق من أحدث إصدار…</div>
+<div class="status" id="releaseStatus" aria-live="polite"></div>
+</div>
+</section>
+</main>
+</div>
+<footer><div class="wrap foot"><strong>MY WORKBOOK</strong><span>دفتر شغلك وملاحظاتك في مكان واحد.</span><span>© <span id="year"></span> My Workbook</span></div></footer>
+<script>
+document.getElementById('year').textContent=new Date().getFullYear();
+(async function(){
+ const button=document.getElementById('downloadButton'),version=document.getElementById('version'),status=document.getElementById('releaseStatus'),hero=document.getElementById('heroDownload');
+ try{
+  const response=await fetch('https://api.github.com/repos/matrix-games-world/my-work-book/releases/latest',{headers:{Accept:'application/vnd.github+json'}});
+  if(!response.ok) throw new Error('release unavailable');
+  const release=await response.json();
+  const apk=(release.assets||[]).find(a=>a.name==='My-Workbook.apk');
+  if(!apk) throw new Error('APK missing');
+  button.href=apk.browser_download_url;button.textContent='⬇ تحميل أحدث إصدار للأندرويد';
+  hero.href=apk.browser_download_url;hero.target='_blank';hero.rel='noopener';
+  version.textContent='أحدث إصدار: '+release.tag_name+' · '+new Date(release.published_at).toLocaleDateString('ar-EG');
+  status.textContent='رابط التحميل مباشر وآمن من صفحة إصدارات المشروع على GitHub.';
+ }catch(e){
+  button.href='https://github.com/matrix-games-world/my-work-book/releases/latest';
+  button.textContent='عرض أحدث إصدار وتحميل التطبيق';
+  version.textContent='سيتم فتح صفحة الإصدارات الرسمية لاختيار ملف APK.';
+  status.textContent='لو التحميل المباشر غير متاح، افتح صفحة الإصدارات واضغط My-Workbook.apk.';
+ }
+})();
+</script>
+</body>
+</html>
