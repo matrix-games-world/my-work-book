@@ -1,6 +1,13 @@
-import React, { useState } from 'react';
-import { Capacitor } from '@capacitor/core';
+import React, { useRef, useState } from 'react';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { SpeechRecognition } from '@capacitor-community/speech-recognition';
+
+interface OfflineSpeechPlugin {
+  startRecognition(): Promise<void>;
+  stopRecognition(): Promise<void>;
+  addListener(eventName: 'speechResult', listener: (event: { text?: string; isPartial?: boolean; isFinal?: boolean; error?: string }) => void): Promise<{ remove: () => Promise<void> }>;
+}
+const OfflineSpeech = registerPlugin<OfflineSpeechPlugin>('OfflineSpeech');
 import { Calculator, Mic, MicOff, Minus, Palette, Plus, Trash2, X } from 'lucide-react';
 import { LIMITS, TABLE_ACCENT_MAP, TABLE_ACCENTS } from '../constants/theme';
 import type { NoteTable, TableAccentId } from '../types/note';
@@ -29,6 +36,9 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
   const [isCalculated, setIsCalculated] = useState(false);
   const [listeningRowId, setListeningRowId] = useState<string | null>(null);
   const [voiceError, setVoiceError] = useState('');
+  const speechBaseTextRef = useRef('');
+  const speechFinalTextRef = useRef('');
+  const speechListenerRef = useRef<{ remove: () => Promise<void> } | null>(null);
 
   const accent = TABLE_ACCENT_MAP[table.accent] ?? TABLE_ACCENT_MAP.teal;
   const grandPrice = computeTableGrandPrice(table);
@@ -271,9 +281,15 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
               className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)_minmax(0,0.95fr)] items-stretch flex-1 min-h-[54px]"
             >
               {/* Column 1: الشغل */}
-              <div className="flex items-center gap-0.5 border-l border-stone-200 dark:border-stone-800 px-1.5 py-1.5 min-w-0">
+              <div className="flex items-start gap-0.5 border-l border-stone-200 dark:border-stone-800 px-1.5 py-1.5 min-w-0">
                 <textarea
                   rows={1}
+                  ref={(element) => {
+                    if (element) {
+                      element.style.height = 'auto';
+                      element.style.height = `${element.scrollHeight}px`;
+                    }
+                  }}
                   value={row.job}
                   onChange={(e) => {
                     updateRow(row.id, 'job', e.target.value);
@@ -282,7 +298,7 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
                   }}
                   placeholder={`شغل ${idx + 1}`}
                   aria-label={`${table.col1Label || 'الشغل'} ${idx + 1}`}
-                  className="w-full min-w-0 resize-none overflow-hidden bg-transparent text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none leading-snug py-1 px-0.5 whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
+                  className="w-full min-w-0 resize-none overflow-y-hidden bg-transparent text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none leading-snug py-1 px-0.5 whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
                 />
                 <button
                   type="button"
@@ -291,92 +307,70 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
                   onClick={async () => {
                     setVoiceError('');
                     if (listeningRowId === row.id) {
-                      try {
-                        if (Capacitor.isNativePlatform()) await SpeechRecognition.stop();
-                      } catch {}
+                      try { await OfflineSpeech.stopRecognition(); } catch {}
+                      if (speechListenerRef.current) {
+                        await speechListenerRef.current.remove().catch(() => {});
+                        speechListenerRef.current = null;
+                      }
                       setListeningRowId(null);
                       return;
                     }
 
-                    const corrections: Array<[RegExp, string]> = [
-                      [/تقفيل الشنط/gi, 'تقفيل الشنط'],
-                      [/تركيب السوسته|تركيب سوسته/gi, 'تركيب سوستة'],
-                      [/تركيب اليد|تركيب الايد/gi, 'تركيب يد'],
-                      [/تبطين الشنطه|تبطين الشنطة/gi, 'تبطين الشنطة'],
-                      [/قص القماش/gi, 'قص القماش'],
-                      [/تجميع الشنطه|تجميع الشنطة/gi, 'تجميع الشنطة'],
-                      [/تشطيب الشنطه|تشطيب الشنطة/gi, 'تشطيب الشنطة'],
-                      [/خياطه/gi, 'خياطة'],
-                      [/تخريم/gi, 'تخريم'],
-                    ];
-                    const saveSpokenText = (value: string) => {
-                      const cleaned = corrections.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), value.trim());
-                      if (!cleaned) return;
-                      const current = table.rows.find((r) => r.id === row.id)?.job ?? '';
-                      updateRow(row.id, 'job', current ? `${current} ${cleaned}` : cleaned);
-                    };
+                    if (!Capacitor.isNativePlatform()) {
+                      setVoiceError('المايك الخاص بدون إنترنت متاح داخل تطبيق Android بعد تنزيل المحرك.');
+                      return;
+                    }
 
-                    if (Capacitor.isNativePlatform()) {
-                      setListeningRowId(row.id);
-                      try {
-                        const permission = await SpeechRecognition.requestPermissions();
-                        if (permission.speechRecognition !== 'granted') {
-                          throw new Error('permission');
-                        }
-                        const availability = await SpeechRecognition.available();
-                        if (!availability.available) {
-                          throw new Error('unavailable');
-                        }
-                        const result = await SpeechRecognition.start({
-                          language: 'ar-EG',
-                          maxResults: 1,
-                          popup: true,
-                          prompt: 'اتكلم لإضافة وصف الشغل',
-                          partialResults: false,
-                        });
-                        saveSpokenText(result.matches?.[0] ?? '');
-                      } catch (error: any) {
-                        const message = String(error?.message ?? error ?? '');
-                        setVoiceError(
-                          message === 'permission'
-                            ? 'اسمح للتطبيق باستخدام الميكروفون من النافذة اللي هتظهر.'
-                            : message === 'unavailable' || /not available|unavailable/i.test(message)
-                              ? 'خدمة التعرف على الكلام مش متاحة على الجهاز. فعّل تطبيق Google للتعرف على الكلام.'
-                              : /denied|permission/i.test(message)
-                                ? 'إذن الميكروفون مرفوض. افتح إعدادات التطبيق واسمح بالميكروفون فقط.'
-                                : 'تعذر تشغيل الإملاء الصوتي. تأكد من اتصال الإنترنت وخدمة Google للتعرف على الكلام ثم جرّب مرة أخرى.'
-                        );
-                      } finally {
+                    try {
+                      if (listeningRowId) {
+                        await OfflineSpeech.stopRecognition().catch(() => {});
                         setListeningRowId(null);
                       }
-                      return;
-                    }
+                      if (speechListenerRef.current) {
+                        await speechListenerRef.current.remove().catch(() => {});
+                        speechListenerRef.current = null;
+                      }
+                      const permission = await SpeechRecognition.requestPermissions();
+                      if (permission.speechRecognition !== 'granted') {
+                        throw new Error('permission');
+                      }
 
-                    const SpeechRecognitionCtor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-                    if (!SpeechRecognitionCtor) {
-                      setVoiceError('الإملاء الصوتي غير مدعوم في هذا المتصفح. جرّب فتح الموقع من Chrome.');
-                      return;
-                    }
-                    const recognition = new SpeechRecognitionCtor();
-                    recognition.lang = 'ar-EG';
-                    recognition.continuous = false;
-                    recognition.interimResults = false;
-                    recognition.onresult = (event: any) => saveSpokenText(String(event.results?.[0]?.[0]?.transcript ?? ''));
-                    recognition.onerror = (event: any) => {
-                      const error = String(event?.error || '');
-                      setVoiceError(error === 'not-allowed' || error === 'service-not-allowed' ? 'إذن المايك مرفوض. اسمح باستخدام الميكروفون من إعدادات الهاتف.' : error === 'no-speech' ? 'ما سمعتش كلام. اتكلم بعد بدء الاستماع.' : error === 'network' ? 'خدمة تحويل الصوت إلى نص تحتاج اتصال إنترنت.' : 'ما سمعتش الكلام بوضوح. قرّب الموبايل واتكلم تاني.');
-                      setListeningRowId(null);
-                    };
-                    recognition.onend = () => setListeningRowId(null);
-                    try {
-                      recognition.start();
+                      speechBaseTextRef.current = table.rows.find((r) => r.id === row.id)?.job ?? '';
+                      speechFinalTextRef.current = '';
+                      const listener = await OfflineSpeech.addListener('speechResult', (event) => {
+                        if (event.error) {
+                          setVoiceError(event.error);
+                          setListeningRowId(null);
+                          return;
+                        }
+                        const finalPart = String(event.text ?? '').trim();
+                        if (event.isFinal && finalPart) {
+                          speechFinalTextRef.current = [speechFinalTextRef.current, finalPart].filter(Boolean).join(' ');
+                        }
+                        const visibleSpeech = [speechFinalTextRef.current, event.isPartial ? finalPart : ''].filter(Boolean).join(' ');
+                        const combined = [speechBaseTextRef.current, visibleSpeech].filter(Boolean).join(' ').trim();
+                        if (combined) updateRow(row.id, 'job', combined);
+                      });
+                      speechListenerRef.current = listener;
+                      await OfflineSpeech.startRecognition();
                       setListeningRowId(row.id);
-                    } catch {
-                      setVoiceError('تعذر تشغيل المايك. تأكد من إذن الميكروفون وخدمة تحويل الكلام إلى نص.');
+                    } catch (error: any) {
+                      const message = String(error?.message ?? error ?? '');
+                      setVoiceError(
+                        message === 'permission'
+                          ? 'اسمح للتطبيق باستخدام الميكروفون من إعدادات الهاتف.'
+                          : /model|download|offline/i.test(message)
+                            ? 'حمّل محرك المايك الأوفلاين من القائمة الجانبية أولًا.'
+                            : message || 'تعذر تشغيل المايك الخاص بالتطبيق.'
+                      );
+                      if (speechListenerRef.current) {
+                        await speechListenerRef.current.remove().catch(() => {});
+                        speechListenerRef.current = null;
+                      }
                       setListeningRowId(null);
                     }
                   }}
-                  className={`shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-lg transition-colors ${listeningRowId === row.id ? 'bg-rose-100 text-rose-600 dark:bg-rose-950/50 dark:text-rose-300 animate-pulse' : 'text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/40'}`}
+                  className={`shrink-0 w-8 h-8 inline-flex items-center justify-center rounded-full border transition-colors shadow-sm ${listeningRowId === row.id ? 'bg-emerald-500 border-emerald-600 text-white animate-pulse' : 'bg-white border-stone-300 text-stone-500 dark:bg-stone-800 dark:border-stone-600 dark:text-white hover:border-emerald-500'}`}
                 >
                   {listeningRowId === row.id ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
                 </button>
