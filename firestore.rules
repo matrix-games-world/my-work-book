@@ -234,7 +234,9 @@ service cloud.firestore {
         request.resource.data.message is string &&
         request.resource.data.message.size() >= 1 && request.resource.data.message.size() <= 500 &&
         request.resource.data.createdAt == request.time;
-      allow update, delete: if false;
+      allow update: if false;
+      // Only the designated site owner can remove public comments.
+      allow delete: if request.auth != null && request.auth.uid == 'iIDHIfdPDRRwOGLyk7ISjJWIT1e2';
     }
 
   }
