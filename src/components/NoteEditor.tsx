@@ -134,6 +134,29 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
     });
   };
 
+  const handleApplyFontSize = (size: FontSizeId) => {
+    const editor = editorRef.current;
+    const selection = window.getSelection();
+    if (!editor || !selection || selection.rangeCount === 0 || selection.isCollapsed) return;
+    const range = selection.getRangeAt(0);
+    if (!editor.contains(range.commonAncestorContainer)) return;
+
+    const span = document.createElement('span');
+    span.style.fontSize = FONT_SIZE_MAP[size].px;
+    try {
+      const fragment = range.extractContents();
+      span.appendChild(fragment);
+      range.insertNode(span);
+      selection.removeAllRanges();
+      const nextRange = document.createRange();
+      nextRange.selectNodeContents(span);
+      selection.addRange(nextRange);
+      handleBodyInput();
+    } catch {
+      // Keep the note unchanged if the browser cannot safely format this selection.
+    }
+  };
+
   const handleExecCommand = (cmd: string, value?: string) => {
     editorRef.current?.focus();
     try {
@@ -513,6 +536,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
         onChangeFontSize={(fontSize: FontSizeId) =>
           scheduleSave({ ...draft, fontSize, updatedAtMs: Date.now() })
         }
+        onApplyFontSize={handleApplyFontSize}
         onChangeTextAlign={(textAlign: TextAlignId) =>
           scheduleSave({ ...draft, textAlign, updatedAtMs: Date.now() })
         }
