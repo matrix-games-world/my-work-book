@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import { Browser } from '@capacitor/browser';
 import {
@@ -62,6 +62,11 @@ import { createDefaultTable, generateSafeId } from './utils/sanitize';
 const APP_ICON_PATH = `${import.meta.env.BASE_URL}src/assets/images/app_icon_notaty_1797688329258.jpg`;
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.0.0';
 const LATEST_RELEASE_API = 'https://api.github.com/repos/matrix-games-world/my-work-book/releases/latest';
+
+interface ApkInstallerPlugin {
+  downloadAndInstall(options: { url: string; fileName: string }): Promise<{ started?: boolean; permissionRequired?: boolean }>;
+}
+const ApkInstaller = registerPlugin<ApkInstallerPlugin>('ApkInstaller');
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -253,7 +258,20 @@ export default function App() {
     if (!updateUrl) return;
     setAccountMenuOpen(false);
     if (Capacitor.isNativePlatform()) {
-      await Browser.open({ url: updateUrl });
+      try {
+        const result = await ApkInstaller.downloadAndInstall({
+          url: updateUrl,
+          fileName: 'My-Workbook-update.apk',
+        });
+        if (result.permissionRequired) {
+          window.alert('فعّل السماح بتثبيت التطبيقات من هذا المصدر في الإعدادات، ثم ارجع واضغط «تنزيل وتثبيت التحديث» مرة أخرى.');
+          setUpdateStatus('available');
+          return;
+        }
+        setUpdateStatus('downloading');
+      } catch {
+        setUpdateStatus('error');
+      }
     } else {
       window.open(updateUrl, '_blank', 'noopener,noreferrer');
     }
