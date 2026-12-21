@@ -180,13 +180,17 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 /* Optional writing-paper skins for text notes */
 .paper-sheet { border-radius: 18px; transition: background .18s ease, box-shadow .18s ease; }
 .paper-plain { background: transparent; }
-.paper-ruled { background-color: rgba(255,255,255,.72); background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgba(76,132,190,.22) 32px); background-size: 100% 32px; box-shadow: 0 1px 0 rgba(30,64,100,.08); padding-inline: 14px; }
-.paper-classic { background-color: #fffaf0; background-image: linear-gradient(to right, transparent 0, transparent 27px, rgba(190,91,91,.26) 28px, transparent 29px), repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgba(145,126,91,.24) 32px); background-size: 100% 32px; color: #493d2d; box-shadow: 0 8px 24px rgba(80,60,30,.08); padding-inline: 18px; }
+.paper-ruled { background-color: rgba(255,255,255,.72); box-shadow: 0 1px 0 rgba(30,64,100,.08); padding-inline: 14px; }
+.paper-ruled .note-editor-body { line-height: 32px; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 30px, rgba(76,132,190,.32) 31px, rgba(76,132,190,.32) 32px); background-size: 100% 32px; background-position: 0 0; }
+.paper-classic { background-color: #fffaf0; background-image: linear-gradient(to right, transparent 0, transparent 27px, rgba(190,91,91,.26) 28px, transparent 29px); color: #493d2d; box-shadow: 0 8px 24px rgba(80,60,30,.08); padding-inline: 18px; }
+.paper-classic .note-editor-body { line-height: 32px; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 30px, rgba(145,126,91,.30) 31px, rgba(145,126,91,.30) 32px); background-size: 100% 32px; background-position: 0 0; }
 .paper-grid { background-color: rgba(255,255,255,.72); background-image: linear-gradient(rgba(80,130,170,.14) 1px, transparent 1px), linear-gradient(90deg, rgba(80,130,170,.14) 1px, transparent 1px); background-size: 22px 22px; padding-inline: 14px; }
 .paper-dots { background-color: rgba(255,255,255,.72); background-image: radial-gradient(rgba(80,130,170,.28) 1px, transparent 1px); background-size: 18px 18px; padding-inline: 14px; }
 .paper-modern { background: linear-gradient(145deg, rgba(245,249,248,.96), rgba(255,255,255,.9)); border: 1px solid rgba(8,127,91,.13); box-shadow: 0 10px 28px rgba(20,70,55,.06); padding-inline: 16px; }
-.dark .paper-ruled { background-color: rgba(30,35,33,.55); background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgba(145,185,210,.18) 32px); }
-.dark .paper-classic { background-color: #29251e; background-image: linear-gradient(to right, transparent 0, transparent 27px, rgba(220,130,130,.22) 28px, transparent 29px), repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgba(210,190,150,.17) 32px); color: #eee2ca; }
+.dark .paper-ruled { background-color: rgba(30,35,33,.55); }
+.dark .paper-ruled .note-editor-body { background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 30px, rgba(145,185,210,.28) 31px, rgba(145,185,210,.28) 32px); }
+.dark .paper-classic { background-color: #29251e; background-image: linear-gradient(to right, transparent 0, transparent 27px, rgba(220,130,130,.22) 28px, transparent 29px); color: #eee2ca; }
+.dark .paper-classic .note-editor-body { background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 30px, rgba(210,190,150,.25) 31px, rgba(210,190,150,.25) 32px); }
 .dark .paper-grid { background-color: rgba(30,35,33,.55); background-image: linear-gradient(rgba(145,185,210,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(145,185,210,.12) 1px, transparent 1px); }
 .dark .paper-dots { background-color: rgba(30,35,33,.55); background-image: radial-gradient(rgba(145,185,210,.24) 1px, transparent 1px); }
 .dark .paper-modern { background: linear-gradient(145deg, rgba(35,43,39,.96), rgba(28,31,29,.94)); border-color: rgba(100,190,150,.16); }
