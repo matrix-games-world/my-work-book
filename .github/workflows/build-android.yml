@@ -253,12 +253,12 @@ jobs:
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           s = manifest.read_text()
           import re
-          app_tag = re.search(r'<application\\b[^>]*>', s)
+          app_tag = re.search(r'<application\b[^>]*>', s, flags=re.DOTALL)
           if not app_tag:
               raise SystemExit('Could not find Android application manifest tag')
           tag = app_tag.group(0)
-          tag = re.sub(r'\\s+android:icon="[^"]*"', '', tag)
-          tag = re.sub(r'\\s+android:roundIcon="[^"]*"', '', tag)
+          tag = re.sub(r'\s+android:icon="[^"]*"', '', tag)
+          tag = re.sub(r'\s+android:roundIcon="[^"]*"', '', tag)
           tag = tag[:-1] + ' android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">'
           s = s[:app_tag.start()] + tag + s[app_tag.end():]
           permission = '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
