@@ -351,6 +351,7 @@ export default function App() {
       fontSize: 'base',
       textAlign: 'right',
       paperStyle: 'plain',
+      coverStyle: 'sea',
       category: '',
       isPinned: false,
       isArchived: false,
