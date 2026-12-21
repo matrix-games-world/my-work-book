@@ -463,7 +463,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       </header>
 
       {/* Main Writing Canvas */}
-      <main className={`paper-sheet paper-${draft.paperStyle ?? 'plain'} flex-1 w-full max-w-3xl mx-auto px-3 sm:px-6 pt-5 pb-12 space-y-5`}>
+      <main className={`flex-1 w-full max-w-3xl mx-auto px-3 sm:px-6 pt-3 pb-12 space-y-4`}>
         <div className={`note-cover cover-${draft.coverStyle ?? 'sea'} rounded-2xl px-3 py-4 space-y-2`}>
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-white/90 drop-shadow"><Image className="w-3.5 h-3.5" /> خلفية العنوان</span>
@@ -585,6 +585,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
         )}
 
         {/* Rich Text Writing Area */}
+        <div className={`paper-sheet paper-${draft.paperStyle ?? 'ruled'} min-h-[58vh] rounded-xl px-3 py-3`}>
         <div
           ref={editorRef}
           contentEditable
@@ -612,6 +613,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
             <span className="note-caret-magnifier-tip" />
           </div>
         )}
+        </div>
       </main>
 
       {/* Docked Thumb-Zone Rich Formatting Toolbar */}
