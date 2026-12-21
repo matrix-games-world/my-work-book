@@ -587,34 +587,6 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => setSearchOpen((prev) => !prev)}
-              aria-label="بحث في الملاحظات"
-              className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl transition-colors ${
-                searchOpen || searchQuery
-                  ? 'text-teal-700 dark:text-teal-400 bg-teal-700/10'
-                  : 'text-stone-600 dark:text-stone-300 hover:bg-stone-200/70 dark:hover:bg-stone-800'
-              }`}
-            >
-              <Search className="w-5 h-5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                updatePrefs({ viewMode: prefs.viewMode === 'grid' ? 'list' : 'grid' })
-              }
-              aria-label={prefs.viewMode === 'grid' ? 'عرض كقائمة' : 'عرض كشبكة'}
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/70 dark:hover:bg-stone-800 transition-colors"
-            >
-              {prefs.viewMode === 'grid' ? (
-                <List className="w-5 h-5" />
-              ) : (
-                <LayoutGrid className="w-5 h-5" />
-              )}
-            </button>
-
-            <button
-              type="button"
               onClick={() => setAccountMenuOpen((prev) => !prev)}
               aria-label="فتح القائمة الجانبية"
               className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl hover:bg-stone-200/70 dark:hover:bg-stone-800 transition-colors"
@@ -664,6 +636,30 @@ export default function App() {
                     </span>
                     <span className="text-xs text-stone-500 dark:text-stone-400">{prefs.theme === 'dark' ? 'مفعّل' : 'متاح'}</span>
                   </button>
+                  <div className="space-y-1 border-b border-stone-200 dark:border-stone-800 pb-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchOpen((prev) => !prev);
+                        setAccountMenuOpen(false);
+                      }}
+                      className="w-full min-h-[44px] px-3 flex items-center gap-2 rounded-xl text-sm font-semibold text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800"
+                    >
+                      <Search className="w-4 h-4" />
+                      <span>البحث في الملاحظات</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updatePrefs({ viewMode: prefs.viewMode === 'grid' ? 'list' : 'grid' });
+                        setAccountMenuOpen(false);
+                      }}
+                      className="w-full min-h-[44px] px-3 flex items-center gap-2 rounded-xl text-sm font-semibold text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800"
+                    >
+                      {prefs.viewMode === 'grid' ? <List className="w-4 h-4" /> : <LayoutGrid className="w-4 h-4" />}
+                      <span>{prefs.viewMode === 'grid' ? 'عرض كقائمة' : 'عرض كشبكة'}</span>
+                    </button>
+                  </div>
                   <div className="space-y-2 border-b border-stone-200 dark:border-stone-800 pb-3">
                     <button
                       type="button"
