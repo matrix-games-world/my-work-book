@@ -12,6 +12,7 @@ import {
   type User,
 } from 'firebase/auth';
 import {
+  Calculator,
   Cloud,
   CloudOff,
   Download,
@@ -80,6 +81,8 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [fabOpen, setFabOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
+  const [calculatorDisplay, setCalculatorDisplay] = useState('0');
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'local'>('local');
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -602,6 +605,19 @@ export default function App() {
             </span>
           </button>
 
+          <button
+            type="button"
+            onClick={() => {
+              setCalculatorDisplay('0');
+              setCalculatorOpen(true);
+            }}
+            aria-label="فتح الآلة الحاسبة"
+            title="الآلة الحاسبة"
+            className="w-10 h-10 rounded-xl bg-teal-700 text-white inline-flex items-center justify-center shadow-sm hover:bg-teal-800 shrink-0"
+          >
+            <Calculator className="w-5 h-5" />
+          </button>
+
           {/* Compact Utility Actions */}
           <div className="flex items-center gap-0.5 shrink-0 relative">
             <PWAInstallButton compact />
@@ -770,6 +786,75 @@ export default function App() {
           </div>
         </div>
       </header>
+
+      {calculatorOpen && (
+        <div className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center p-4" onClick={() => setCalculatorOpen(false)}>
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="الآلة الحاسبة"
+            className="w-full max-w-sm rounded-3xl bg-white dark:bg-stone-900 shadow-2xl p-5"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-extrabold text-stone-900 dark:text-white">الآلة الحاسبة</h2>
+              <button type="button" onClick={() => setCalculatorOpen(false)} aria-label="إغلاق الآلة الحاسبة" className="w-9 h-9 rounded-full hover:bg-stone-100 dark:hover:bg-stone-800 flex items-center justify-center">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div dir="ltr" className="rounded-2xl bg-stone-100 dark:bg-stone-800 px-4 py-5 mb-3 text-right text-3xl font-bold tabular-nums overflow-x-auto text-stone-900 dark:text-white">
+              {calculatorDisplay}
+            </div>
+            <div dir="ltr" className="grid grid-cols-4 gap-2">
+              {['C', '⌫', '%', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', '±', '0', '.', '='].map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setCalculatorDisplay((current) => {
+                      if (key === 'C') return '0';
+                      if (key === '⌫') return current.length > 1 ? current.slice(0, -1) : '0';
+                      if (key === '±') return String(-(Number(current) || 0));
+                      if (key === '=') {
+                        try {
+                          const tokens = current.match(/(?:^|[+−×÷])\s*-?\d*\.?\d+/g);
+                          if (!tokens) return current;
+                          const normalized = current.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
+                          const parts = normalized.match(/\d*\.?\d+|[+*/-]/g) || [];
+                          let total = Number(parts[0]);
+                          for (let i = 1; i < parts.length; i += 2) {
+                            const n = Number(parts[i + 1]);
+                            if (parts[i] === '+') total += n;
+                            else if (parts[i] === '-') total -= n;
+                            else if (parts[i] === '*') total *= n;
+                            else if (parts[i] === '/') total = n === 0 ? NaN : total / n;
+                          }
+                          return Number.isFinite(total) ? String(Number(total.toFixed(8))) : 'خطأ';
+                        } catch { return 'خطأ'; }
+                      }
+                      if (key === '%') return String((Number(current) || 0) / 100);
+                      if (['÷', '×', '−', '+'].includes(key)) {
+                        if (current === '0' && key !== '−') return current;
+                        return /[+−×÷]$/.test(current) ? current.slice(0, -1) + key : current + key;
+                      }
+                      if (key === '.') {
+                        const last = current.split(/[+−×÷]/).pop() || '';
+                        if (last.includes('.')) return current;
+                      }
+                      if (current === '0' && /\d/.test(key)) return key;
+                      if (current === 'خطأ') return /\d/.test(key) ? key : '0';
+                      return current + key;
+                    });
+                  }}
+                  className={`min-h-14 rounded-2xl text-lg font-bold transition-colors ${['÷', '×', '−', '+', '='].includes(key) ? 'bg-teal-700 text-white hover:bg-teal-800' : ['C', '⌫', '%'].includes(key) ? 'bg-stone-200 dark:bg-stone-700 text-stone-900 dark:text-white' : 'bg-stone-100 dark:bg-stone-800 text-stone-900 dark:text-white hover:bg-stone-200 dark:hover:bg-stone-700'}`}
+                >
+                  {key}
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
 
       {/* Main Content Container */}
       <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-4 pb-28 space-y-5">
