@@ -274,3 +274,18 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
   transform: translateX(-50%) rotate(45deg);
 }
 @keyframes note-caret-blink { to { opacity: 0; } }
+
+
+/* Additional writing-first ruled paper skins */
+.paper-wide .note-editor-body { line-height:42px; background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 40px,rgba(76,132,190,.34) 41px,rgba(76,132,190,.34) 42px); background-size:100% 42px; }
+.paper-soft .note-editor-body { line-height:33px; background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 31px,rgba(105,135,155,.2) 32px,rgba(105,135,155,.2) 33px); background-size:100% 33px; }
+.paper-double .note-editor-body { background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 29px,rgba(76,132,190,.3) 30px,rgba(76,132,190,.3) 31px,transparent 32px,transparent 34px,rgba(76,132,190,.16) 35px,rgba(76,132,190,.16) 36px); background-size:100% 36px; }
+.paper-margin .note-editor-body { background-image:linear-gradient(to right,transparent 0,transparent 28px,rgba(210,90,90,.28) 29px,transparent 30px),repeating-linear-gradient(to bottom,transparent 0,transparent 30px,rgba(76,132,190,.28) 31px,rgba(76,132,190,.28) 32px); background-size:100% 32px; }
+.paper-ledger .note-editor-body { background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 30px,rgba(35,125,105,.25) 31px,rgba(35,125,105,.25) 32px); background-size:100% 32px; }
+.paper-wide,.paper-soft,.paper-double,.paper-margin,.paper-ledger { background-color:rgba(255,255,255,.82); padding-inline:14px; }
+.dark .paper-wide,.dark .paper-soft,.dark .paper-double,.dark .paper-margin,.dark .paper-ledger { background-color:rgba(30,35,33,.55); }
+.dark .paper-wide .note-editor-body { background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 40px,rgba(145,185,210,.3) 41px,rgba(145,185,210,.3) 42px); }
+.dark .paper-soft .note-editor-body { background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 31px,rgba(145,185,210,.18) 32px,rgba(145,185,210,.18) 33px); }
+.dark .paper-double .note-editor-body { background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 29px,rgba(145,185,210,.28) 30px,rgba(145,185,210,.28) 31px,transparent 32px,transparent 34px,rgba(145,185,210,.14) 35px,rgba(145,185,210,.14) 36px); }
+.dark .paper-margin .note-editor-body { background-image:linear-gradient(to right,transparent 0,transparent 28px,rgba(220,130,130,.22) 29px,transparent 30px),repeating-linear-gradient(to bottom,transparent 0,transparent 30px,rgba(145,185,210,.24) 31px,rgba(145,185,210,.24) 32px); }
+.dark .paper-ledger .note-editor-body { background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 30px,rgba(100,190,150,.22) 31px,rgba(100,190,150,.22) 32px); }
