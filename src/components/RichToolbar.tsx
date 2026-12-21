@@ -10,6 +10,7 @@ import {
   List,
   ListOrdered,
   Palette,
+  BookOpen,
   Redo2,
   Strikethrough,
   Table2,
@@ -29,14 +30,17 @@ import type {
   FontFamilyId,
   FontSizeId,
   NoteColorId,
+  PaperStyleId,
   TextAlignId,
   TextColorId,
 } from '../types/note';
 
-type DrawerTab = null | 'font' | 'color' | 'textColor' | 'size';
+type DrawerTab = null | 'font' | 'color' | 'textColor' | 'size' | 'paper';
 
 interface RichToolbarProps {
   noteColor: NoteColorId;
+  paperStyle: PaperStyleId;
+  onChangePaperStyle: (style: PaperStyleId) => void;
   textColor: TextColorId;
   fontFamily: FontFamilyId;
   fontSize: FontSizeId;
@@ -54,6 +58,8 @@ interface RichToolbarProps {
 
 export const RichToolbar: React.FC<RichToolbarProps> = ({
   noteColor,
+  paperStyle,
+  onChangePaperStyle,
   textColor,
   fontFamily,
   fontSize,
@@ -93,6 +99,7 @@ export const RichToolbar: React.FC<RichToolbarProps> = ({
             <span className="text-xs font-bold text-stone-700 dark:text-stone-200">
               {openDrawer === 'font' && 'اختر نوع الخط'}
               {openDrawer === 'color' && 'لون خلفية النوتة'}
+              {openDrawer === 'paper' && 'اختر شكل الورقة'}
               {openDrawer === 'textColor' && 'لون النص والتمييز'}
               {openDrawer === 'size' && 'حجم الخط والمحاذاة'}
             </span>
@@ -163,6 +170,37 @@ export const RichToolbar: React.FC<RichToolbarProps> = ({
                   </button>
                 );
               })}
+            </div>
+          )}
+
+          {openDrawer === 'paper' && (
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 pb-1">
+              {([
+                { id: 'plain', label: 'سادة' },
+                { id: 'ruled', label: 'مسطّرة' },
+                { id: 'classic', label: 'كلاسيك' },
+                { id: 'grid', label: 'مربعات' },
+                { id: 'dots', label: 'منقّطة' },
+                { id: 'modern', label: 'حديثة' },
+              ] as { id: PaperStyleId; label: string }[]).map((style) => (
+                <button
+                  key={style.id}
+                  type="button"
+                  onClick={() => {
+                    onChangePaperStyle(style.id);
+                    setOpenDrawer(null);
+                  }}
+                  className={`rounded-xl border p-1.5 text-center transition-colors ${
+                    paperStyle === style.id
+                      ? 'border-teal-700 bg-teal-50 dark:border-teal-400 dark:bg-teal-950/40'
+                      : 'border-stone-200 dark:border-stone-700'
+                  }`}
+                  aria-pressed={paperStyle === style.id}
+                >
+                  <div className={`paper-sheet paper-${style.id} h-14 rounded-lg border border-stone-200/70 dark:border-stone-700/70`} />
+                  <span className="mt-1 block text-[11px] font-semibold text-stone-700 dark:text-stone-200">{style.label}</span>
+                </button>
+              ))}
             </div>
           )}
 
@@ -340,6 +378,16 @@ export const RichToolbar: React.FC<RichToolbarProps> = ({
           className={`${btnBase} ${openDrawer === 'color' ? activeBtn : ''}`}
         >
           <Palette className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => toggleDrawer('paper')}
+          aria-label="شكل الورقة والخطوط"
+          className={`${btnBase} px-2.5 w-auto gap-1 ${openDrawer === 'paper' ? activeBtn : ''}`}
+        >
+          <BookOpen className="w-4 h-4" />
+          <span className="text-xs font-semibold whitespace-nowrap">ورق</span>
         </button>
 
         <div className="w-px h-6 bg-stone-200 dark:bg-stone-800 mx-0.5 shrink-0" />
