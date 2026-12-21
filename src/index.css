@@ -77,3 +77,101 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* My Workbook visual refresh */
+:root {
+  color-scheme: light;
+  --workbook-green: #087f5b;
+  --workbook-gold: #d7a32b;
+}
+.dark { color-scheme: dark; }
+
+::selection { background: rgba(8,127,91,.18); }
+button { -webkit-touch-callout: none; }
+button:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 2px solid #0d9470;
+  outline-offset: 3px;
+}
+
+.workbook-splash {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 50% 35%, rgba(255,255,255,.98) 0%, rgba(246,250,246,.96) 45%, rgba(224,241,231,.98) 100%);
+}
+.workbook-splash::before,
+.workbook-splash::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 78vw;
+  height: 78vw;
+  max-width: 520px;
+  max-height: 520px;
+  border: 1px solid rgba(8,127,91,.12);
+  border-radius: 42% 58% 62% 38% / 43% 42% 58% 57%;
+  animation: workbook-float 9s ease-in-out infinite alternate;
+}
+.workbook-splash::after {
+  width: 105vw;
+  height: 105vw;
+  border-color: rgba(215,163,43,.15);
+  animation-delay: -4s;
+}
+.splash-logo-wrap {
+  width: clamp(150px, 42vw, 210px);
+  aspect-ratio: 1;
+  padding: 10px;
+  border-radius: 38px;
+  background: linear-gradient(145deg, #fff, #e5f1e9);
+  box-shadow: 0 24px 60px rgba(5,79,58,.18), 0 0 0 1px rgba(8,127,91,.08);
+  animation: workbook-logo-in .7s cubic-bezier(.2,.8,.2,1) both;
+}
+.splash-loader {
+  width: 72px;
+  height: 72px;
+  border: 6px solid rgba(8,127,91,.13);
+  border-top-color: #087f5b;
+  border-right-color: #d7a32b;
+  border-radius: 50%;
+  animation: workbook-spin 1.1s linear infinite;
+  display: grid;
+  place-items: center;
+}
+.splash-loader span {
+  width: 15px;
+  height: 15px;
+  border-radius: 5px;
+  background: linear-gradient(135deg,#087f5b,#d7a32b);
+  transform: rotate(45deg);
+}
+.splash-orbit {
+  position: absolute;
+  z-index: -1;
+  border-radius: 999px;
+  filter: blur(1px);
+  pointer-events: none;
+}
+.splash-orbit-one {
+  width: 190px; height: 190px; top: 9%; right: -85px;
+  background: radial-gradient(circle,rgba(215,163,43,.12),transparent 70%);
+}
+.splash-orbit-two {
+  width: 240px; height: 240px; bottom: 8%; left: -110px;
+  background: radial-gradient(circle,rgba(8,127,91,.13),transparent 70%);
+}
+@keyframes workbook-spin { to { transform: rotate(360deg); } }
+@keyframes workbook-logo-in {
+  from { opacity: 0; transform: translateY(18px) scale(.92); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes workbook-float {
+  from { transform: rotate(-12deg) translateY(-5px); }
+  to { transform: rotate(12deg) translateY(12px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash-logo-wrap, .splash-loader, .workbook-splash::before, .workbook-splash::after {
+    animation: none !important;
+  }
+}
