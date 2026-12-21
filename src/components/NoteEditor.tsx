@@ -72,6 +72,9 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
   const [copiedNotice, setCopiedNotice] = useState(false);
   const editorRef = useRef<HTMLDivElement | null>(null);
   const saveTimerRef = useRef<number | null>(null);
+  const caretHoldTimerRef = useRef<number | null>(null);
+  const [caretMagnifier, setCaretMagnifier] = useState<{ x: number; y: number; before: string; after: string } | null>(null);
+  const caretDraggingRef = useRef(false);
   const draftRef = useRef<NoteItem>(note);
 
   useEffect(() => {
@@ -134,6 +137,71 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       plainText: plain,
       updatedAtMs: Date.now(),
     });
+  };
+
+  const updateCaretMagnifier = (clientX: number, clientY: number) => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const doc = document as Document & {
+      caretRangeFromPoint?: (x: number, y: number) => Range | null;
+      caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+    };
+    let range: Range | null = null;
+    if (doc.caretRangeFromPoint) {
+      range = doc.caretRangeFromPoint(clientX, clientY);
+    } else if (doc.caretPositionFromPoint) {
+      const position = doc.caretPositionFromPoint(clientX, clientY);
+      if (position) {
+        range = document.createRange();
+        range.setStart(position.offsetNode, position.offset);
+        range.collapse(true);
+      }
+    }
+    if (!range || !editor.contains(range.startContainer)) return;
+    const selection = window.getSelection();
+    if (selection) {
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    const nodeText = range.startContainer.nodeType === Node.TEXT_NODE
+      ? range.startContainer.textContent ?? ''
+      : range.startContainer.textContent ?? '';
+    const offset = Math.min(range.startOffset, nodeText.length);
+    setCaretMagnifier({
+      x: Math.max(76, Math.min(window.innerWidth - 76, clientX)),
+      y: Math.max(120, clientY - 18),
+      before: nodeText.slice(Math.max(0, offset - 9), offset),
+      after: nodeText.slice(offset, Math.min(nodeText.length, offset + 9)),
+    });
+  };
+
+  const handleEditorPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    caretDraggingRef.current = true;
+    if (caretHoldTimerRef.current) window.clearTimeout(caretHoldTimerRef.current);
+    const x = event.clientX;
+    const y = event.clientY;
+    caretHoldTimerRef.current = window.setTimeout(() => {
+      updateCaretMagnifier(x, y);
+    }, 280);
+  };
+
+  const handleEditorPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!caretDraggingRef.current) return;
+    if (caretHoldTimerRef.current) {
+      window.clearTimeout(caretHoldTimerRef.current);
+      caretHoldTimerRef.current = null;
+    }
+    updateCaretMagnifier(event.clientX, event.clientY);
+  };
+
+  const handleEditorPointerUp = () => {
+    caretDraggingRef.current = false;
+    if (caretHoldTimerRef.current) {
+      window.clearTimeout(caretHoldTimerRef.current);
+      caretHoldTimerRef.current = null;
+    }
+    setCaretMagnifier(null);
   };
 
   const handleApplyFontSize = (size: FontSizeId) => {
@@ -524,9 +592,26 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
           dir={draft.textAlign === 'left' ? 'ltr' : 'rtl'}
           data-placeholder="اكتب ملاحظتك هنا... أو اضغط زر «جدول» بالأسفل لإدراج جدول مربع للشغل والعدد."
           onInput={handleBodyInput}
+          onPointerDown={handleEditorPointerDown}
+          onPointerMove={handleEditorPointerMove}
+          onPointerUp={handleEditorPointerUp}
+          onPointerCancel={handleEditorPointerUp}
+          onPointerLeave={handleEditorPointerUp}
           className={`note-editor-body ${sizeOpt.className} ${textColorOpt.className} ${TEXT_ALIGN_CLASS[draft.textAlign]}`}
           style={{ fontFamily: fontOpt.cssFamily }}
         />
+        {caretMagnifier && (
+          <div
+            aria-hidden="true"
+            className="note-caret-magnifier"
+            style={{ left: caretMagnifier.x, top: caretMagnifier.y, transform: 'translate(-50%, -100%)' }}
+          >
+            <div className="note-caret-magnifier-text" dir={draft.textAlign === 'left' ? 'ltr' : 'rtl'}>
+              <span>{caretMagnifier.before}</span><i /><span>{caretMagnifier.after}</span>
+            </div>
+            <span className="note-caret-magnifier-tip" />
+          </div>
+        )}
       </main>
 
       {/* Docked Thumb-Zone Rich Formatting Toolbar */}
