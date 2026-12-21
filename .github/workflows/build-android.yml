@@ -37,6 +37,9 @@ jobs:
         run: npm run build
       - name: Add Android platform
         run: npx cap add android
+      - name: Enable Google authentication dependency
+        run: |
+          printf '\next {\n    rgcfaIncludeGoogle = true\n}\n' >> android/variables.gradle
       - name: Add Firebase Android config
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
