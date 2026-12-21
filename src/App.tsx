@@ -835,7 +835,7 @@ export default function App() {
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs text-stone-600 dark:text-stone-300">
                         {offlineModelStatus === 'checking' ? 'جاري فحص المحرك...' :
-                         offlineModelStatus === 'ready' ? 'المحرك مُحمّل وجاهز على الجهاز' :
+                         offlineModelStatus === 'ready' ? 'ملف المحرك مُحمّل على الجهاز' :
                          offlineModelStatus === 'downloading' ? `جاري تحميل المحرك... ${offlineModelProgress}%` :
                          offlineModelStatus === 'error' ? 'تعذر فحص أو تحميل المحرك' :
                          !Capacitor.isNativePlatform() ? 'تنزيل المحرك متاح داخل تطبيق Android' : 'المحرك غير مُحمّل'}
