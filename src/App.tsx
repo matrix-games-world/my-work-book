@@ -12,6 +12,7 @@ import {
 } from 'firebase/auth';
 import {
   Calculator,
+  CheckCircle2,
   Cloud,
   CloudOff,
   Download,
@@ -23,6 +24,7 @@ import {
   List,
   LogOut,
   Menu,
+  Mic,
   Moon,
   Plus,
   RefreshCw,
@@ -74,6 +76,13 @@ interface ApkInstallerPlugin {
 }
 const ApkInstaller = registerPlugin<ApkInstallerPlugin>('ApkInstaller');
 
+interface OfflineSpeechPlugin {
+  getModelStatus(): Promise<{ downloaded: boolean; sizeBytes: number }>;
+  downloadModel(): Promise<{ downloaded: boolean; sizeBytes: number }>;
+  addListener(eventName: 'modelDownloadProgress', listener: (event: { progress: number }) => void): Promise<{ remove: () => Promise<void> }>;
+}
+const OfflineSpeech = registerPlugin<OfflineSpeechPlugin>('OfflineSpeech');
+
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
@@ -106,6 +115,8 @@ export default function App() {
   const [latestVersion, setLatestVersion] = useState('');
   const [updateUrl, setUpdateUrl] = useState('');
   const [showUpdateModal, setShowUpdateModal] = useState(false);
+  const [offlineModelStatus, setOfflineModelStatus] = useState<'checking' | 'missing' | 'ready' | 'downloading' | 'error'>('checking');
+  const [offlineModelProgress, setOfflineModelProgress] = useState(0);
 
   const createdRemoteIdsRef = useRef<Set<string>>(new Set());
 
@@ -128,6 +139,39 @@ export default function App() {
     }
     saveLocalPrefs(prefs);
   }, [prefs]);
+
+  // Check whether the optional Arabic offline speech model is stored on this device.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) {
+      setOfflineModelStatus('missing');
+      return;
+    }
+    let active = true;
+    let progressListener: { remove: () => Promise<void> } | undefined;
+    void OfflineSpeech.addListener('modelDownloadProgress', (event) => {
+      if (active) setOfflineModelProgress(Math.max(0, Math.min(100, Math.round(event.progress))));
+    }).then((listener) => { progressListener = listener; }).catch(() => {});
+    void OfflineSpeech.getModelStatus()
+      .then((result) => { if (active) setOfflineModelStatus(result.downloaded ? 'ready' : 'missing'); })
+      .catch(() => { if (active) setOfflineModelStatus('error'); });
+    return () => {
+      active = false;
+      if (progressListener) void progressListener.remove();
+    };
+  }, []);
+
+  const handleDownloadOfflineModel = async () => {
+    if (!Capacitor.isNativePlatform() || offlineModelStatus === 'downloading') return;
+    setOfflineModelStatus('downloading');
+    setOfflineModelProgress(0);
+    try {
+      const result = await OfflineSpeech.downloadModel();
+      setOfflineModelStatus(result.downloaded ? 'ready' : 'error');
+      setOfflineModelProgress(result.downloaded ? 100 : 0);
+    } catch {
+      setOfflineModelStatus('error');
+    }
+  };
 
   // Auth listener
   useEffect(() => {
@@ -783,6 +827,39 @@ export default function App() {
                     <Star className="w-4 h-4 fill-current" />
                     <span>قيّم التطبيق واكتب تعليقك</span>
                   </button>
+                  <div className="rounded-2xl border border-teal-200 dark:border-teal-900/70 bg-teal-50/70 dark:bg-teal-950/20 p-3 space-y-2">
+                    <div className="flex items-center gap-2 text-sm font-bold text-stone-800 dark:text-stone-100">
+                      <Mic className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+                      <span>محرك المايك الأوفلاين</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs text-stone-600 dark:text-stone-300">
+                        {offlineModelStatus === 'checking' ? 'جاري فحص المحرك...' :
+                         offlineModelStatus === 'ready' ? 'المحرك مُحمّل وجاهز على الجهاز' :
+                         offlineModelStatus === 'downloading' ? `جاري تحميل المحرك... ${offlineModelProgress}%` :
+                         offlineModelStatus === 'error' ? 'تعذر فحص أو تحميل المحرك' :
+                         !Capacitor.isNativePlatform() ? 'تنزيل المحرك متاح داخل تطبيق Android' : 'المحرك غير مُحمّل'}
+                      </span>
+                      {offlineModelStatus === 'ready' ? (
+                        <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void handleDownloadOfflineModel()}
+                          disabled={!Capacitor.isNativePlatform() || offlineModelStatus === 'checking' || offlineModelStatus === 'downloading'}
+                          className="min-h-[36px] px-3 rounded-lg bg-teal-700 text-white text-xs font-bold disabled:opacity-50 shrink-0"
+                        >
+                          {offlineModelStatus === 'downloading' ? 'تحميل...' : offlineModelStatus === 'checking' ? 'فحص...' : 'تحميل المحرك'}
+                        </button>
+                      )}
+                    </div>
+                    {offlineModelStatus === 'downloading' && (
+                      <div className="h-1.5 rounded-full bg-teal-100 dark:bg-teal-900 overflow-hidden">
+                        <div className="h-full rounded-full bg-teal-600 transition-all" style={{ width: `${offlineModelProgress}%` }} />
+                      </div>
+                    )}
+                    <p className="text-[10px] leading-5 text-stone-500 dark:text-stone-400">تنزيل اختياري لمرة واحدة، ولا يدخل ضمن حجم ملف تثبيت التطبيق.</p>
+                  </div>
                   <div className="space-y-1 border-b border-stone-200 dark:border-stone-800 pb-3">
                     <button type="button" onClick={handleBackupData} className="w-full min-h-[46px] px-3 flex items-center gap-3 rounded-xl text-sm font-semibold text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800">
                       <Download className="w-5 h-5 text-teal-700 dark:text-teal-400" /><span>نسخ احتياطي للنوتات</span>
