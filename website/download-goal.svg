@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="430" viewBox="0 0 1100 430">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#32105f"/><stop offset=".55" stop-color="#58128c"/><stop offset="1" stop-color="#170d3b"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff3a2"/><stop offset=".35" stop-color="#ffc83d"/><stop offset=".7" stop-color="#d98a09"/><stop offset="1" stop-color="#fff0a0"/></linearGradient>
+ <linearGradient id="purple" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8c39d5"/><stop offset="1" stop-color="#28064d"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="7"/><feOffset dy="7"/><feComponentTransfer><feFuncA type="linear" slope=".45"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect x="8" y="8" width="1084" height="414" rx="38" fill="url(#bg)" stroke="url(#gold)" stroke-width="8"/>
+<path d="M35 95 Q550 -35 1065 95 M35 340 Q550 465 1065 340" fill="none" stroke="#e9b83d" stroke-opacity=".35" stroke-width="3"/>
+<g fill="url(#gold)" stroke="#9a5b08" stroke-width="4" filter="url(#shadow)">
+ <path d="M450 105 L410 42 L490 78 L550 22 L610 78 L690 42 L650 105 Z"/>
+ <circle cx="410" cy="42" r="13"/><circle cx="550" cy="22" r="15"/><circle cx="690" cy="42" r="13"/>
+ <path d="M450 105 Q550 132 650 105 L640 126 Q550 151 460 126 Z"/>
+</g>
+<g fill="#fff0a0" opacity=".95"><path d="M160 85 l8 20 21 1 -16 13 5 20 -18 -11 -18 11 5 -20 -16 -13 21 -1z"/><path d="M940 80 l8 20 21 1 -16 13 5 20 -18 -11 -18 11 5 -20 -16 -13 21 -1z"/></g>
+<rect x="265" y="112" width="570" height="145" rx="30" fill="url(#purple)" stroke="url(#gold)" stroke-width="7" filter="url(#shadow)"/>
+<text x="550" y="165" fill="#ffeaa0" font-family="Cairo,Arial,sans-serif" font-size="34" font-weight="800" text-anchor="middle">هدفنا القادم</text>
+<text x="550" y="235" fill="url(#gold)" stroke="#7d4300" stroke-width="2" paint-order="stroke" font-family="Cairo,Arial,sans-serif" font-size="78" font-weight="900" text-anchor="middle">١٠٠ ألف</text>
+<path d="M305 266 Q550 292 795 266 L770 325 Q550 349 330 325 Z" fill="url(#gold)" stroke="#8c5108" stroke-width="4" filter="url(#shadow)"/>
+<text x="550" y="312" fill="#29133e" font-family="Cairo,Arial,sans-serif" font-size="36" font-weight="900" text-anchor="middle">تحميل</text>
+<rect x="210" y="348" width="680" height="56" rx="22" fill="#32105f" stroke="url(#gold)" stroke-width="4"/>
+<text x="550" y="385" fill="#fff" font-family="Cairo,Arial,sans-serif" font-size="25" font-weight="800" text-anchor="middle">حمّل تطبيق مفكرتي واستمتع بكل مميزاته</text>
+<g transform="translate(90 135)" filter="url(#shadow)">
+ <rect x="0" y="0" width="125" height="190" rx="22" fill="#10294b" stroke="url(#gold)" stroke-width="6"/>
+ <rect x="15" y="25" width="95" height="132" rx="9" fill="#fff8df"/>
+ <path d="M34 55 h60 M34 82 h60 M34 109 h48" stroke="#c9a75d" stroke-width="5" stroke-linecap="round"/>
+ <path d="M30 146 l17 15 39 -47" fill="none" stroke="#158b69" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+ <circle cx="62" cy="174" r="5" fill="#d8e5f5"/>
+</g>
+</svg>
