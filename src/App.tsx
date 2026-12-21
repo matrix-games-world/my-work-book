@@ -97,6 +97,7 @@ export default function App() {
   const [updateStatus, setUpdateStatus] = useState<'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'installing' | 'error'>('idle');
   const [latestVersion, setLatestVersion] = useState('');
   const [updateUrl, setUpdateUrl] = useState('');
+  const [showUpdateModal, setShowUpdateModal] = useState(false);
 
   const createdRemoteIdsRef = useRef<Set<string>>(new Set());
 
@@ -255,11 +256,18 @@ export default function App() {
       }
       setLatestVersion(version);
       setUpdateUrl(apk.browser_download_url);
-      setUpdateStatus(compareVersions(version, APP_VERSION) > 0 ? 'available' : 'current');
+      const hasUpdate = compareVersions(version, APP_VERSION) > 0;
+      setUpdateStatus(hasUpdate ? 'available' : 'current');
+      setShowUpdateModal(hasUpdate);
     } catch {
       setUpdateStatus('error');
     }
   };
+
+  // Automatically check for a newer APK after the launch screen has finished.
+  useEffect(() => {
+    if (!showSplash && authReady) void checkForUpdates();
+  }, [showSplash, authReady]);
 
   const downloadUpdate = async () => {
     if (!updateUrl) return;
@@ -1155,6 +1163,27 @@ export default function App() {
 
       <OfflineIndicator />
 
+      {showUpdateModal && updateStatus === 'available' && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="update-dialog-title">
+          <div className="w-full max-w-sm rounded-3xl border border-emerald-200 dark:border-emerald-900 bg-white dark:bg-[#1C1C19] p-6 shadow-2xl text-center space-y-4">
+            <div className="mx-auto h-16 w-16 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 flex items-center justify-center">
+              <Download className="h-8 w-8 text-emerald-700 dark:text-emerald-400" />
+            </div>
+            <div className="space-y-1">
+              <h2 id="update-dialog-title" className="text-xl font-black text-stone-900 dark:text-white">نزل تحديث جديد!</h2>
+              <p className="text-sm text-stone-600 dark:text-stone-300">يتوفر إصدار جديد من My Workbook ({latestVersion}). حدّث التطبيق للاستفادة من التحسينات الجديدة.</p>
+            </div>
+            <button type="button" onClick={() => void downloadUpdate()} className="w-full min-h-[48px] rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold inline-flex items-center justify-center gap-2">
+              <Download className="h-4 w-4" />
+              <span>تحديث الآن</span>
+            </button>
+            <button type="button" onClick={() => setShowUpdateModal(false)} className="w-full min-h-[44px] rounded-xl border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-200 text-sm font-semibold hover:bg-stone-100 dark:hover:bg-stone-800">
+              لاحقًا
+            </button>
+            <p className="text-[11px] leading-relaxed text-stone-500 dark:text-stone-400">سيطلب منك أندرويد تأكيد تثبيت التحديث. ملاحظاتك المحفوظة لن تُحذف.</p>
+          </div>
+        </div>
+      )}
       {deleteTargetId && (
         <DeleteModal
           onCancel={() => setDeleteTargetId(null)}
