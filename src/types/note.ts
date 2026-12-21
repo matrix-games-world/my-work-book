@@ -32,7 +32,7 @@ export type FontFamilyId =
 
 export type FontSizeId = 'sm' | 'base' | 'lg' | 'xl';
 export type TextAlignId = 'right' | 'center' | 'left';
-export type PaperStyleId = 'plain' | 'ruled' | 'classic' | 'grid' | 'dots' | 'modern' | 'wide' | 'soft' | 'double' | 'margin' | 'ledger';
+export type PaperStyleId = 'plain' | 'ruled' | 'classic' | 'grid' | 'dots' | 'modern' | 'wide' | 'soft' | 'double' | 'margin' | 'ledger' | 'journal' | 'linen' | 'minimal' | 'editorial';
 export type NoteCoverStyleId = 'none' | 'sea' | 'forest' | 'space' | 'sunrise' | 'mist';
 export type TableAccentId = 'teal' | 'slate' | 'amber' | 'rose' | 'indigo' | 'emerald';
 
