@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   limit,
   onSnapshot,
   query,
@@ -54,6 +55,27 @@ function mapDocToNote(id: string, data: DocumentData): NoteItem {
     createdAtMs: toMillis(data.createdAt, now),
     updatedAtMs: toMillis(data.updatedAt, now),
   };
+}
+
+export async function fetchUserNotesRemote(uid: string): Promise<NoteItem[]> {
+  const colPath = `users/${uid}/notes`;
+  const q = query(
+    collection(db, colPath),
+    where('ownerId', '==', uid),
+    limit(100)
+  );
+  try {
+    const snapshot = await getDocs(q);
+    return snapshot.docs
+      .map((d) => mapDocToNote(d.id, d.data()))
+      .sort((a, b) => {
+        if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+        return b.updatedAtMs - a.updatedAtMs;
+      });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, colPath);
+    throw error;
+  }
 }
 
 export function subscribeUserNotes(
