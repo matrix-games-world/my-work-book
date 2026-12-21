@@ -53,10 +53,120 @@ jobs:
           printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
       - name: Sync Capacitor
         run: npx cap sync android
-      - name: Configure Android APK installer
+      - name: Configure native in-app APK installer
         run: |
           python3 - <<'PY'
           from pathlib import Path
+
+          app_id = "com.matrixgamesworld.myworkbook"
+          package_path = Path("android/app/src/main/java") / Path(*app_id.split("."))
+          package_path.mkdir(parents=True, exist_ok=True)
+          plugin = r"""package com.matrixgamesworld.myworkbook;
+
+          import android.app.DownloadManager;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.IntentFilter;
+          import android.database.Cursor;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Environment;
+          import android.provider.Settings;
+          import androidx.core.content.FileProvider;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import java.io.File;
+
+          @CapacitorPlugin(name = "ApkInstaller")
+          public class ApkInstallerPlugin extends Plugin {
+              private DownloadManager downloadManager;
+              private long activeDownloadId = -1;
+              private String activeFileName = "My-Workbook-update.apk";
+              private BroadcastReceiver downloadReceiver;
+
+              @Override
+              public void load() {
+                  downloadManager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
+                  downloadReceiver = new BroadcastReceiver() {
+                      @Override
+                      public void onReceive(Context context, Intent intent) {
+                          if (!DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(intent.getAction())) return;
+                          long completedId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
+                          if (completedId != activeDownloadId) return;
+                          DownloadManager.Query query = new DownloadManager.Query().setFilterById(completedId);
+                          try (Cursor cursor = downloadManager.query(query)) {
+                              if (cursor == null || !cursor.moveToFirst()) return;
+                              int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                              if (status != DownloadManager.STATUS_SUCCESSFUL) return;
+                              File apk = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), activeFileName);
+                              Uri apkUri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", apk);
+                              Intent install = new Intent(Intent.ACTION_VIEW);
+                              install.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                              install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                              getContext().startActivity(install);
+                          } catch (Exception ignored) {
+                          }
+                      }
+                  };
+                  IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+                  if (Build.VERSION.SDK_INT >= 33) {
+                      getContext().registerReceiver(downloadReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+                  } else {
+                      getContext().registerReceiver(downloadReceiver, filter);
+                  }
+              }
+
+              @PluginMethod
+              public void downloadAndInstall(PluginCall call) {
+                  String url = call.getString("url");
+                  String fileName = call.getString("fileName", "My-Workbook-update.apk");
+                  if (url == null || !url.startsWith("https://")) {
+                      call.reject("رابط التحديث غير صالح");
+                      return;
+                  }
+                  if (Build.VERSION.SDK_INT >= 26 && !getContext().getPackageManager().canRequestPackageInstalls()) {
+                      Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                          Uri.parse("package:" + getContext().getPackageName()));
+                      settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                      getContext().startActivity(settings);
+                      JSObject result = new JSObject();
+                      result.put("permissionRequired", true);
+                      call.resolve(result);
+                      return;
+                  }
+                  try {
+                      activeFileName = fileName;
+                      File folder = getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                      if (folder != null && !folder.exists()) folder.mkdirs();
+                      DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+                      request.setTitle("My Workbook");
+                      request.setDescription("جاري تنزيل تحديث التطبيق");
+                      request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                      request.setDestinationInExternalFilesDir(getContext(), Environment.DIRECTORY_DOWNLOADS, activeFileName);
+                      activeDownloadId = downloadManager.enqueue(request);
+                      JSObject result = new JSObject();
+                      result.put("started", true);
+                      call.resolve(result);
+                  } catch (Exception error) {
+                      call.reject("تعذر بدء تنزيل التحديث", error);
+                  }
+              }
+
+              @Override
+              protected void handleOnDestroy() {
+                  if (downloadReceiver != null) {
+                      try { getContext().unregisterReceiver(downloadReceiver); } catch (Exception ignored) {}
+                  }
+                  super.handleOnDestroy();
+              }
+          }
+          """
+          (package_path / "ApkInstallerPlugin.java").write_text(plugin)
+
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           s = manifest.read_text()
           permission = '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
@@ -64,7 +174,7 @@ jobs:
               s = s.replace("<application", permission + "\n    <application", 1)
           provider = """        <provider
                       android:name="androidx.core.content.FileProvider"
-                      android:authorities="${applicationId}.fileprovider"
+                      android:authorities="\${applicationId}.fileprovider"
                       android:exported="false"
                       android:grantUriPermissions="true">
                       <meta-data
@@ -74,9 +184,25 @@ jobs:
           if "androidx.core.content.FileProvider" not in s:
               s = s.replace("</application>", provider + "\n    </application>", 1)
           manifest.write_text(s)
+
           xml = Path("android/app/src/main/res/xml/file_paths.xml")
           xml.parent.mkdir(parents=True, exist_ok=True)
-          xml.write_text('''<?xml version="1.0" encoding="utf-8"?>\n<paths xmlns:android="http://schemas.android.com/apk/res/android">\n    <cache-path name="cache" path="." />\n    <files-path name="files" path="." />\n    <external-cache-path name="external_cache" path="." />\n</paths>\n''')
+          xml.write_text('''<?xml version="1.0" encoding="utf-8"?>\n<paths xmlns:android="http://schemas.android.com/apk/res/android">\n    <cache-path name="cache" path="." />\n    <files-path name="files" path="." />\n    <external-cache-path name="external_cache" path="." />\n    <external-files-path name="external_files" path="." />\n</paths>\n''')
+
+          main_files = list(Path("android/app/src/main/java").rglob("MainActivity.java"))
+          if len(main_files) != 1:
+              raise SystemExit(f"Expected one MainActivity.java, found {len(main_files)}")
+          main = main_files[0]
+          code = main.read_text()
+          import_line = "import com.matrixgamesworld.myworkbook.ApkInstallerPlugin;"
+          if import_line not in code:
+              code = code.replace("\n", "\n" + import_line + "\n", 1)
+          if "registerPlugin(ApkInstallerPlugin.class);" not in code:
+              if "super.onCreate(savedInstanceState);" not in code:
+                  raise SystemExit("Could not find MainActivity onCreate")
+              code = code.replace("super.onCreate(savedInstanceState);",
+                                  "registerPlugin(ApkInstallerPlugin.class);\n        super.onCreate(savedInstanceState);", 1)
+          main.write_text(code)
           PY
       - name: Set Android app version
         env:
