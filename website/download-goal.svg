@@ -15,7 +15,7 @@
 <g fill="#fff0a0" opacity=".95"><path d="M160 85 l8 20 21 1 -16 13 5 20 -18 -11 -18 11 5 -20 -16 -13 21 -1z"/><path d="M940 80 l8 20 21 1 -16 13 5 20 -18 -11 -18 11 5 -20 -16 -13 21 -1z"/></g>
 <rect x="265" y="112" width="570" height="145" rx="30" fill="url(#purple)" stroke="url(#gold)" stroke-width="7" filter="url(#shadow)"/>
 <text x="550" y="165" fill="#ffeaa0" font-family="Cairo,Arial,sans-serif" font-size="34" font-weight="800" text-anchor="middle">هدفنا القادم</text>
-<text x="550" y="235" fill="url(#gold)" stroke="#7d4300" stroke-width="2" paint-order="stroke" font-family="Cairo,Arial,sans-serif" font-size="78" font-weight="900" text-anchor="middle">١٠٠ ألف</text>
+<text x="550" y="235" fill="url(#gold)" stroke="#7d4300" stroke-width="2" paint-order="stroke" font-family="Cairo,Arial,sans-serif" font-size="78" font-weight="900" text-anchor="middle">100 ألف</text>
 <path d="M305 266 Q550 292 795 266 L770 325 Q550 349 330 325 Z" fill="url(#gold)" stroke="#8c5108" stroke-width="4" filter="url(#shadow)"/>
 <text x="550" y="312" fill="#29133e" font-family="Cairo,Arial,sans-serif" font-size="36" font-weight="900" text-anchor="middle">تحميل</text>
 <rect x="210" y="348" width="680" height="56" rx="22" fill="#32105f" stroke="url(#gold)" stroke-width="4"/>
