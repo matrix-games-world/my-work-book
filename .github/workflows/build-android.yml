@@ -61,7 +61,7 @@ jobs:
           s = manifest.read_text()
           permission = '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
           if "android.permission.REQUEST_INSTALL_PACKAGES" not in s:
-              s = s.replace("<application", permission + "\\n    <application", 1)
+              s = s.replace("<application", permission + "\n    <application", 1)
           provider = """        <provider
                       android:name="androidx.core.content.FileProvider"
                       android:authorities="${applicationId}.fileprovider"
@@ -72,11 +72,11 @@ jobs:
                           android:resource="@xml/file_paths" />
                   </provider>"""
           if "androidx.core.content.FileProvider" not in s:
-              s = s.replace("</application>", provider + "\\n    </application>", 1)
+              s = s.replace("</application>", provider + "\n    </application>", 1)
           manifest.write_text(s)
           xml = Path("android/app/src/main/res/xml/file_paths.xml")
           xml.parent.mkdir(parents=True, exist_ok=True)
-          xml.write_text('''<?xml version="1.0" encoding="utf-8"?>\\n<paths xmlns:android="http://schemas.android.com/apk/res/android">\\n    <cache-path name="cache" path="." />\\n    <files-path name="files" path="." />\\n    <external-cache-path name="external_cache" path="." />\\n</paths>\\n''')
+          xml.write_text('''<?xml version="1.0" encoding="utf-8"?>\n<paths xmlns:android="http://schemas.android.com/apk/res/android">\n    <cache-path name="cache" path="." />\n    <files-path name="files" path="." />\n    <external-cache-path name="external_cache" path="." />\n</paths>\n''')
           PY
       - name: Set Android app version
         env:
