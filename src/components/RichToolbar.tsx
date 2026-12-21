@@ -184,6 +184,10 @@ export const RichToolbar: React.FC<RichToolbarProps> = ({
                 { id: 'double', label: 'خط مزدوج' },
                 { id: 'margin', label: 'هامش جانبي' },
                 { id: 'ledger', label: 'دفتر حسابات' },
+                { id: 'journal', label: 'يوميات كلاسيك' },
+                { id: 'linen', label: 'ورق كتان' },
+                { id: 'minimal', label: 'مودرن ناعم' },
+                { id: 'editorial', label: 'تحريري أنيق' },
                 { id: 'plain', label: 'سادة' },
               ] as { id: PaperStyleId; label: string }[]).map((style) => (
                 <button
