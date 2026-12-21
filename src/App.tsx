@@ -696,11 +696,10 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => void downloadUpdate()}
-                          disabled={updateStatus === 'downloading' || updateStatus === 'installing'}
                           className="w-full min-h-[40px] rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold inline-flex items-center justify-center gap-2"
                         >
                           <Download className="w-4 h-4" />
-                          <span>{updateStatus === 'downloading' ? 'جاري التنزيل...' : updateStatus === 'installing' ? 'جاري فتح التثبيت...' : 'تنزيل وتثبيت التحديث'}</span>
+                          <span>تنزيل وتثبيت التحديث</span>
                         </button>
                         <p className="text-[11px] leading-relaxed text-stone-500 dark:text-stone-400">سيتم تنزيل التحديث داخل التطبيق، ثم يطلب منك أندرويد تأكيد التثبيت. لن تُحذف ملاحظاتك المحفوظة على السحابة.</p>
                       </div>
