@@ -51,6 +51,7 @@ interface RichToolbarProps {
   onChangeTextColor: (color: TextColorId) => void;
   onChangeFontFamily: (font: FontFamilyId) => void;
   onChangeFontSize: (size: FontSizeId) => void;
+  onApplyFontSize: (size: FontSizeId) => void;
   onChangeTextAlign: (align: TextAlignId) => void;
   onAddChecklistItem: () => void;
   onAddTable: () => void;
@@ -70,6 +71,7 @@ export const RichToolbar: React.FC<RichToolbarProps> = ({
   onChangeTextColor,
   onChangeFontFamily,
   onChangeFontSize,
+  onApplyFontSize,
   onChangeTextAlign,
   onAddChecklistItem,
   onAddTable,
@@ -269,7 +271,8 @@ export const RichToolbar: React.FC<RichToolbarProps> = ({
                   <button
                     key={s.id}
                     type="button"
-                    onClick={() => onChangeFontSize(s.id)}
+                    onMouseDown={preventFocusLoss}
+                    onClick={() => onApplyFontSize(s.id)}
                     className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
                       fontSize === s.id
                         ? 'bg-white dark:bg-[#191916] text-teal-800 dark:text-teal-300 shadow-xs'
