@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import {
+  GoogleAuthProvider,
   onAuthStateChanged,
+  signInWithCredential,
   signInWithPopup,
   signOut,
   type User,
@@ -174,7 +178,15 @@ export default function App() {
     setAuthError(null);
     setAccountMenuOpen(false);
     try {
-      await signInWithPopup(auth, googleProvider);
+      if (Capacitor.isNativePlatform()) {
+        const nativeResult = await FirebaseAuthentication.signInWithGoogle();
+        const idToken = nativeResult.credential?.idToken;
+        if (!idToken) throw new Error('Google sign-in did not return an ID token');
+        const credential = GoogleAuthProvider.credential(idToken);
+        await signInWithCredential(auth, credential);
+      } else {
+        await signInWithPopup(auth, googleProvider);
+      }
     } catch {
       setAuthError('لم يكتمل تسجيل الدخول. حاول مرة أخرى.');
     }
@@ -184,6 +196,9 @@ export default function App() {
     setAccountMenuOpen(false);
     setActiveNoteId(null);
     createdRemoteIdsRef.current.clear();
+    if (Capacitor.isNativePlatform()) {
+      await FirebaseAuthentication.signOut();
+    }
     await signOut(auth);
   };
 
