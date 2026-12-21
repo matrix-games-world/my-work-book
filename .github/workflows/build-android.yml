@@ -7,6 +7,7 @@ on:
       - 'package.json'
       - 'capacitor.config.ts'
       - 'src/**'
+      - 'public/app-icon.svg'
       - 'index.html'
       - 'vite.config.ts'
       - '.github/workflows/build-android.yml'
@@ -43,6 +44,20 @@ jobs:
         run: npm run build
       - name: Add Android platform
         run: npx cap add android
+      - name: Generate branded Android launcher icons
+        run: |
+          npm install --no-save sharp
+          node --input-type=module <<'NODE'
+          import sharp from 'sharp';
+          import { mkdir } from 'node:fs/promises';
+          const sizes = { 'mipmap-mdpi':48, 'mipmap-hdpi':72, 'mipmap-xhdpi':96, 'mipmap-xxhdpi':144, 'mipmap-xxxhdpi':192 };
+          for (const [folder,size] of Object.entries(sizes)) {
+            const dir = `android/app/src/main/res/${folder}`;
+            await mkdir(dir,{recursive:true});
+            await sharp('public/app-icon.svg').resize(size,size).png().toFile(`${dir}/ic_launcher.png`);
+            await sharp('public/app-icon.svg').resize(size,size).png().toFile(`${dir}/ic_launcher_round.png`);
+          }
+          NODE
       - name: Enable Google authentication dependency
         run: |
           printf '\next {\n    rgcfaIncludeGoogle = true\n}\n' >> android/variables.gradle
