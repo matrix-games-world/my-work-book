@@ -65,7 +65,7 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
               key={row.id}
               className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,0.75fr)_minmax(0,0.9fr)] text-[11px]"
             >
-              <div className="px-2 py-1.5 truncate border-l border-stone-200/80 dark:border-stone-800 text-stone-800 dark:text-stone-100">
+              <div className="px-2 py-1.5 whitespace-pre-wrap break-words [overflow-wrap:anywhere] border-l border-stone-200/80 dark:border-stone-800 text-stone-800 dark:text-stone-100">
                 {row.job || '—'}
               </div>
               <div className="px-1.5 py-1.5 truncate border-l border-stone-200/80 dark:border-stone-800 text-center tabular-nums font-semibold text-stone-700 dark:text-stone-200">
@@ -277,11 +277,11 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
                   onChange={(e) => {
                     updateRow(row.id, 'job', e.target.value);
                     e.target.style.height = 'auto';
-                    e.target.style.height = `${Math.min(e.target.scrollHeight, 96)}px`;
+                    e.target.style.height = `${e.target.scrollHeight}px`;
                   }}
                   placeholder={`شغل ${idx + 1}`}
                   aria-label={`${table.col1Label || 'الشغل'} ${idx + 1}`}
-                  className="w-full min-w-0 resize-none bg-transparent text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none leading-snug py-1 px-0.5 break-words"
+                  className="w-full min-w-0 resize-none overflow-hidden bg-transparent text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none leading-snug py-1 px-0.5 whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
                 />
                 <button
                   type="button"
@@ -321,17 +321,35 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
                       const current = table.rows.find((r) => r.id === row.id)?.job ?? '';
                       updateRow(row.id, 'job', current ? `${current} ${cleaned}` : cleaned);
                     };
-                    recognition.onerror = () => {
-                      setVoiceError('ما سمعتش الكلام بوضوح. قرّب الموبايل واتكلم تاني.');
+                    recognition.onerror = (event: any) => {
+                      const error = String(event?.error || '');
+                      setVoiceError(error === 'not-allowed' || error === 'service-not-allowed' ? 'إذن المايك مرفوض. اسمح للتطبيق باستخدام الميكروفون من إعدادات الهاتف.' : error === 'no-speech' ? 'ما سمعتش كلام. اتكلم بعد بدء الاستماع.' : error === 'network' ? 'خدمة تحويل الصوت إلى نص تحتاج اتصال إنترنت.' : 'ما سمعتش الكلام بوضوح. قرّب الموبايل واتكلم تاني.');
                       setListeningRowId(null);
                     };
                     recognition.onend = () => setListeningRowId(null);
                     recognitionRef.current = recognition;
                     try {
-                      recognition.start();
-                      setListeningRowId(row.id);
+                      // Ask Android/WebView for microphone permission before starting speech recognition.
+                      if (navigator.mediaDevices?.getUserMedia) {
+                        navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+                          stream.getTracks().forEach((track) => track.stop());
+                          try {
+                            recognition.start();
+                            setListeningRowId(row.id);
+                          } catch {
+                            setVoiceError('إذن المايك اتسمح، لكن خدمة تحويل الصوت إلى نص غير متاحة. جرّب Chrome أو فعّل خدمة Google للتعرّف على الكلام.');
+                            setListeningRowId(null);
+                          }
+                        }).catch(() => {
+                          setVoiceError('لازم تسمح باستخدام الميكروفون من إعدادات الهاتف ثم تجرب مرة تانية.');
+                          setListeningRowId(null);
+                        });
+                      } else {
+                        recognition.start();
+                        setListeningRowId(row.id);
+                      }
                     } catch {
-                      setVoiceError('تعذر تشغيل المايك. جرّب مرة تانية.');
+                      setVoiceError('تعذر تشغيل المايك. تأكد من إذن الميكروفون وخدمة تحويل الكلام إلى نص.');
                       setListeningRowId(null);
                     }
                   }}
