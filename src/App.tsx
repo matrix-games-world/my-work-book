@@ -821,6 +821,10 @@ export default function App() {
                       </button>
                     </>
                   )}
+                  <div className="mt-4 pt-3 border-t border-stone-200 dark:border-stone-800 flex items-center justify-between gap-3 text-xs">
+                    <span className="font-semibold text-stone-500 dark:text-stone-400">الإصدار الحالي</span>
+                    <span dir="ltr" className="font-extrabold tabular-nums text-teal-700 dark:text-teal-400">v{APP_VERSION}</span>
+                  </div>
                 </aside>
               </>
             )}
