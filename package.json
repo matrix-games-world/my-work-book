@@ -28,7 +28,8 @@
     "vite-plugin-pwa": "^2.0.0",
     "@capacitor/core": "^7.4.3",
     "@capacitor/android": "^7.4.3",
-    "@capacitor-firebase/authentication": "7.5.0"
+    "@capacitor-firebase/authentication": "7.5.0",
+    "@capacitor/browser": "^7.0.2"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",
