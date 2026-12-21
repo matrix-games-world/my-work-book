@@ -542,11 +542,11 @@ jobs:
           app_gradle = Path("android/app/build.gradle")
           gradle = app_gradle.read_text()
           if "com.alphacephei:vosk-android" not in gradle:
-              gradle, count = re.subn(
-                  r"(dependencies\\s*\\{)",
-                  r"\\1\\n    implementation 'com.alphacephei:vosk-android:0.3.70'",
-                  gradle, count=1
-              )
+              marker = "dependencies {"
+              if marker not in gradle:
+                  raise SystemExit("Could not find Android dependencies block")
+              gradle = gradle.replace(marker, marker + "\\n    implementation 'com.alphacephei:vosk-android:0.3.70'", 1)
+              count = 1
               if count != 1:
                   raise SystemExit("Could not add Vosk Android dependency")
               app_gradle.write_text(gradle)
