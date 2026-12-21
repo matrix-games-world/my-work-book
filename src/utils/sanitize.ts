@@ -13,6 +13,7 @@ import type {
   FontSizeId,
   NoteColorId,
   NoteCoverStyleId,
+  PaperStyleId,
   NoteItem,
   NoteTable,
   TableAccentId,
@@ -151,6 +152,8 @@ export function normalizeNoteForWrite(note: NoteItem, ownerId: string) {
   const textAlign: TextAlignId = VALID_ALIGNS.has(note.textAlign) ? note.textAlign : 'right';
   const validCovers: NoteCoverStyleId[] = ['none', 'sea', 'forest', 'space', 'sunrise', 'mist'];
   const coverStyle: NoteCoverStyleId = validCovers.includes(note.coverStyle ?? 'sea') ? (note.coverStyle ?? 'sea') : 'sea';
+  const validPaperStyles: PaperStyleId[] = ['plain', 'ruled', 'classic', 'grid', 'dots', 'modern', 'wide', 'soft', 'double', 'margin', 'ledger'];
+  const paperStyle: PaperStyleId = validPaperStyles.includes(note.paperStyle ?? 'ruled') ? (note.paperStyle ?? 'ruled') : 'ruled';
 
   return {
     ownerId,
@@ -162,6 +165,7 @@ export function normalizeNoteForWrite(note: NoteItem, ownerId: string) {
     fontFamily,
     fontSize,
     textAlign,
+    paperStyle,
     coverStyle,
     category: String(note.category ?? '').slice(0, LIMITS.CATEGORY_MAX),
     isPinned: Boolean(note.isPinned),
