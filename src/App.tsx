@@ -35,6 +35,7 @@ import { NOTE_COLORS } from './constants/theme';
 import { auth, googleProvider, isFirebaseConfigured } from './firebase/config';
 import {
   createNoteRemote,
+  fetchUserNotesRemote,
   deleteNoteRemote,
   loadPreferencesRemote,
   savePreferencesRemote,
@@ -89,6 +90,7 @@ export default function App() {
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'local'>('local');
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [manualSyncing, setManualSyncing] = useState(false);
   const [migrating, setMigrating] = useState(false);
   const [iconFailed, setIconFailed] = useState(false);
   const [updateStatus, setUpdateStatus] = useState<'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'installing' | 'error'>('idle');
@@ -273,6 +275,26 @@ export default function App() {
       }
     } else {
       window.open(updateUrl, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const handleCloudSync = async () => {
+    if (!user) {
+      await handleGoogleSignIn();
+      return;
+    }
+    if (manualSyncing) return;
+    setManualSyncing(true);
+    setSyncError(null);
+    try {
+      const remoteNotes = await fetchUserNotesRemote(user.uid);
+      remoteNotes.forEach((note) => createdRemoteIdsRef.current.add(note.id));
+      setNotes(remoteNotes);
+      setSaveStatus('saved');
+    } catch {
+      setSyncError('تعذرت المزامنة الآن. تحقق من الإنترنت وحاول مرة أخرى.');
+    } finally {
+      setManualSyncing(false);
     }
   };
 
@@ -553,9 +575,9 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F6F2] dark:bg-[#121210] text-[#1B1B18] dark:text-[#F2F1EC] flex flex-col">
+    <div className="min-h-screen bg-gradient-to-b from-[#F1F5F3] via-[#F7F6F2] to-[#F7F6F2] dark:from-[#101A19] dark:via-[#121210] dark:to-[#121210] text-[#1B1B18] dark:text-[#F2F1EC] flex flex-col">
       {/* Compact Sticky Top App Bar (56px — stays well below 15% mobile cap) */}
-      <header className="sticky top-0 z-30 h-14 border-b border-stone-200/80 dark:border-stone-800/80 bg-[#F7F6F2] dark:bg-[#121210] pt-safe">
+      <header className="sticky top-0 z-30 h-14 border-b border-stone-200/80 dark:border-stone-800/80 bg-[#F7F6F2]/95 dark:bg-[#121210]/95 backdrop-blur-xl shadow-sm pt-safe">
         <div className="max-w-6xl mx-auto h-full px-3 sm:px-6 flex items-center justify-between gap-2">
           {/* Brand Wordmark */}
           <button
@@ -596,6 +618,18 @@ export default function App() {
             className="w-10 h-10 rounded-xl bg-teal-700 text-white inline-flex items-center justify-center shadow-sm hover:bg-teal-800 shrink-0"
           >
             <Calculator className="w-5 h-5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleCloudSync()}
+            disabled={manualSyncing}
+            aria-label={user ? 'مزامنة الملاحظات مع السحابة' : 'تسجيل الدخول والمزامنة السحابية'}
+            title={user ? (manualSyncing ? 'جاري المزامنة...' : 'مزامنة السحابة') : 'تسجيل الدخول والمزامنة'}
+            className="relative w-10 h-10 rounded-xl border border-teal-700/15 dark:border-teal-400/20 bg-white/80 dark:bg-stone-900/70 text-teal-700 dark:text-teal-300 inline-flex items-center justify-center shadow-sm hover:bg-teal-50 dark:hover:bg-teal-950/50 disabled:opacity-60 shrink-0 transition-colors"
+          >
+            {user ? <Cloud className={`w-5 h-5 ${manualSyncing ? 'animate-pulse' : ''}`} /> : <CloudOff className="w-5 h-5" />}
+            {user && <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-stone-900" />}
           </button>
 
           {/* Compact Utility Actions */}
@@ -829,16 +863,6 @@ export default function App() {
 
       {/* Main Content Container */}
       <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-4 pb-28 space-y-5">
-        <div className="rounded-2xl border border-violet-200 dark:border-violet-900 bg-violet-50 dark:bg-violet-950/40 px-4 py-3 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-violet-600 text-white flex items-center justify-center shrink-0">
-            <RefreshCw className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-extrabold text-violet-900 dark:text-violet-100">تم تحديث My Workbook بنجاح</p>
-            <p className="text-xs text-violet-700 dark:text-violet-300">الإصدار {APP_VERSION} — اختبار التحديث الداخلي</p>
-          </div>
-        </div>
-
         {/* Notifications (error or migration offer) */}
         {(authError || syncError) && (
           <div className="rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 flex items-center justify-between gap-3 text-xs font-medium text-rose-800 dark:text-rose-200">
