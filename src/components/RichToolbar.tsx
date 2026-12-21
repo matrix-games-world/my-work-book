@@ -179,6 +179,7 @@ export const RichToolbar: React.FC<RichToolbarProps> = ({
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 pb-1">
               {([
                 { id: 'ruled', label: 'دفتر عادي' },
+                { id: 'classic', label: 'ورق كلاسيكي' },
                 { id: 'wide', label: 'سطر واسع' },
                 { id: 'soft', label: 'خطوط هادئة' },
                 { id: 'double', label: 'خط مزدوج' },
