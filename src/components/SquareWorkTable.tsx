@@ -375,7 +375,7 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
                       setVoiceError('تعذر تشغيل المايك. تأكد من إذن الميكروفون وخدمة تحويل الكلام إلى نص.');
                       setListeningRowId(null);
                     }
-                  }}}}
+                  }}
                   className={`shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-lg transition-colors ${listeningRowId === row.id ? 'bg-rose-100 text-rose-600 dark:bg-rose-950/50 dark:text-rose-300 animate-pulse' : 'text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/40'}`}
                 >
                   {listeningRowId === row.id ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
