@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Browser } from '@capacitor/browser';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import {
   GoogleAuthProvider,
@@ -23,6 +24,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Star,
   Sun,
   Table2,
   X,
@@ -709,6 +711,17 @@ export default function App() {
                       <span>{prefs.theme === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي'}</span>
                     </span>
                     <span className="text-xs text-stone-500 dark:text-stone-400">{prefs.theme === 'dark' ? 'مفعّل' : 'متاح'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      void Browser.open({ url: 'https://matrix-games-world.github.io/my-work-book/#rating' });
+                    }}
+                    className="w-full min-h-[44px] px-3 flex items-center gap-2 rounded-xl text-sm font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition-colors"
+                  >
+                    <Star className="w-4 h-4 fill-current" />
+                    <span>قيّم التطبيق واكتب تعليقك</span>
                   </button>
                   <div className="space-y-1 border-b border-stone-200 dark:border-stone-800 pb-3">
                     <button
