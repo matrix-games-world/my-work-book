@@ -577,7 +577,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#F1F5F3] via-[#F7F6F2] to-[#F7F6F2] dark:from-[#101A19] dark:via-[#121210] dark:to-[#121210] text-[#1B1B18] dark:text-[#F2F1EC] flex flex-col">
       {/* Compact Sticky Top App Bar (56px — stays well below 15% mobile cap) */}
-      <header className="sticky top-0 z-30 h-14 border-b border-stone-200/80 dark:border-stone-800/80 bg-[#F7F6F2]/95 dark:bg-[#121210]/95 backdrop-blur-xl shadow-sm pt-safe">
+      <header className="sticky top-0 z-30 h-14 border-b border-stone-200/80 dark:border-stone-800/80 bg-[#F7F6F2]/95 dark:bg-[#121210]/95 shadow-sm pt-safe">
         <div className="max-w-6xl mx-auto h-full px-3 sm:px-6 flex items-center justify-between gap-2">
           {/* Brand Wordmark */}
           <button
