@@ -352,6 +352,187 @@ jobs:
               raise SystemExit("Could not register native APK installer in MainActivity")
           main.write_text(code)
           PY
+      - name: Add persistent offline Arabic speech model manager
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          app_id = "com.matrixgamesworld.myworkbook"
+          package_path = Path("android/app/src/main/java") / Path(*app_id.split("."))
+          package_path.mkdir(parents=True, exist_ok=True)
+          plugin = r"""package com.matrixgamesworld.myworkbook;
+
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import java.io.BufferedInputStream;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.util.zip.ZipEntry;
+          import java.util.zip.ZipInputStream;
+
+          @CapacitorPlugin(name = "OfflineSpeech")
+          public class OfflineSpeechPlugin extends Plugin {
+              private static final String MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-ar-mgb2-0.4.zip";
+              private static final String MODEL_DIR = "offline-speech/vosk-model-ar-mgb2-0.4";
+
+              private File modelDirectory() {
+                  return new File(getContext().getFilesDir(), MODEL_DIR);
+              }
+
+              private boolean isModelReady() {
+                  File root = modelDirectory();
+                  return new File(root, "am/final.mdl").isFile()
+                      && new File(root, "conf/mfcc.conf").isFile()
+                      && new File(root, "graph/words.txt").isFile();
+              }
+
+              private long directorySize(File file) {
+                  if (file == null || !file.exists()) return 0;
+                  if (file.isFile()) return file.length();
+                  long total = 0;
+                  File[] children = file.listFiles();
+                  if (children != null) for (File child : children) total += directorySize(child);
+                  return total;
+              }
+
+              @PluginMethod
+              public void getModelStatus(PluginCall call) {
+                  JSObject result = new JSObject();
+                  boolean ready = isModelReady();
+                  result.put("downloaded", ready);
+                  result.put("sizeBytes", ready ? directorySize(modelDirectory()) : 0);
+                  call.resolve(result);
+              }
+
+              @PluginMethod
+              public void downloadModel(PluginCall call) {
+                  if (isModelReady()) {
+                      JSObject result = new JSObject();
+                      result.put("downloaded", true);
+                      result.put("sizeBytes", directorySize(modelDirectory()));
+                      call.resolve(result);
+                      return;
+                  }
+                  call.setKeepAlive(true);
+                  new Thread(() -> {
+                      File base = new File(getContext().getFilesDir(), "offline-speech");
+                      File temp = new File(base, "vosk-model-ar-mgb2-0.4.partial");
+                      File target = modelDirectory();
+                      HttpURLConnection connection = null;
+                      try {
+                          if (!base.exists() && !base.mkdirs()) throw new Exception("تعذر تجهيز مساحة تخزين المحرك");
+                          deleteRecursively(temp);
+                          URL url = new URL(MODEL_URL);
+                          connection = (HttpURLConnection) url.openConnection();
+                          connection.setConnectTimeout(30000);
+                          connection.setReadTimeout(60000);
+                          connection.setInstanceFollowRedirects(true);
+                          connection.setRequestProperty("User-Agent", "MyWorkbook-Android");
+                          connection.connect();
+                          int response = connection.getResponseCode();
+                          if (response < 200 || response >= 300) throw new Exception("فشل الاتصال بمصدر المحرك: " + response);
+                          long total = connection.getContentLengthLong();
+                          long received = 0;
+                          String rootPrefix = null;
+                          byte[] buffer = new byte[64 * 1024];
+                          try (InputStream raw = new BufferedInputStream(connection.getInputStream());
+                               ZipInputStream zip = new ZipInputStream(raw)) {
+                              ZipEntry entry;
+                              while ((entry = zip.getNextEntry()) != null) {
+                                  String name = entry.getName();
+                                  if (rootPrefix == null) {
+                                      int slash = name.indexOf('/');
+                                      rootPrefix = slash >= 0 ? name.substring(0, slash + 1) : "";
+                                  }
+                                  String relative = name.startsWith(rootPrefix) ? name.substring(rootPrefix.length()) : name;
+                                  if (!relative.isEmpty()) {
+                                      File output = new File(temp, relative);
+                                      String rootPath = temp.getCanonicalPath() + File.separator;
+                                      String outputPath = output.getCanonicalPath();
+                                      if (!outputPath.startsWith(rootPath) && !outputPath.equals(temp.getCanonicalPath())) {
+                                          throw new Exception("ملف غير آمن داخل حزمة المحرك");
+                                      }
+                                      if (entry.isDirectory()) {
+                                          if (!output.exists() && !output.mkdirs()) throw new Exception("تعذر إنشاء مجلد المحرك");
+                                      } else {
+                                          File parent = output.getParentFile();
+                                          if (parent != null && !parent.exists() && !parent.mkdirs()) throw new Exception("تعذر إنشاء مجلد ملفات المحرك");
+                                          try (FileOutputStream out = new FileOutputStream(output)) {
+                                              int count;
+                                              while ((count = zip.read(buffer)) != -1) {
+                                                  out.write(buffer, 0, count);
+                                                  received += count;
+                                                  if (total > 0 && received % (1024 * 1024) < buffer.length) {
+                                                      JSObject progress = new JSObject();
+                                                      progress.put("progress", Math.min(99, (int) (received * 100 / total)));
+                                                      notifyListeners("modelDownloadProgress", progress);
+                                                  }
+                                              }
+                                          }
+                                      }
+                                  }
+                                  zip.closeEntry();
+                              }
+                          }
+                          if (!new File(temp, "am/final.mdl").isFile()
+                              || !new File(temp, "conf/mfcc.conf").isFile()
+                              || !new File(temp, "graph/words.txt").isFile()) {
+                              throw new Exception("ملف المحرك الذي تم تنزيله غير مكتمل أو غير متوافق");
+                          }
+                          deleteRecursively(target);
+                          if (!temp.renameTo(target)) throw new Exception("تعذر حفظ المحرك في مساحة التطبيق الدائمة");
+                          JSObject progress = new JSObject();
+                          progress.put("progress", 100);
+                          notifyListeners("modelDownloadProgress", progress);
+                          JSObject result = new JSObject();
+                          result.put("downloaded", true);
+                          result.put("sizeBytes", directorySize(target));
+                          call.resolve(result);
+                      } catch (Exception error) {
+                          deleteRecursively(temp);
+                          call.reject(error.getMessage() == null ? "تعذر تنزيل محرك الصوت" : error.getMessage(), error);
+                      } finally {
+                          if (connection != null) connection.disconnect();
+                      }
+                  }, "offline-arabic-model-download").start();
+              }
+
+              private void deleteRecursively(File file) {
+                  if (file == null || !file.exists()) return;
+                  if (file.isDirectory()) {
+                      File[] children = file.listFiles();
+                      if (children != null) for (File child : children) deleteRecursively(child);
+                  }
+                  file.delete();
+              }
+          }
+          """
+          (package_path / "OfflineSpeechPlugin.java").write_text(plugin)
+
+          main_files = list(Path("android/app/src/main/java").rglob("MainActivity.java"))
+          if len(main_files) != 1:
+              raise SystemExit(f"Expected one MainActivity.java, found {len(main_files)}")
+          main = main_files[0]
+          code = main.read_text()
+          import_line = "import com.matrixgamesworld.myworkbook.OfflineSpeechPlugin;"
+          if import_line not in code:
+              anchor = "import com.matrixgamesworld.myworkbook.ApkInstallerPlugin;"
+              if anchor not in code:
+                  raise SystemExit("APK installer import missing in MainActivity")
+              code = code.replace(anchor, anchor + "\n" + import_line, 1)
+          if "registerPlugin(OfflineSpeechPlugin.class);" not in code:
+              code = code.replace("registerPlugin(ApkInstallerPlugin.class);",
+                                  "registerPlugin(ApkInstallerPlugin.class);\n        registerPlugin(OfflineSpeechPlugin.class);", 1)
+          if "registerPlugin(OfflineSpeechPlugin.class);" not in code:
+              raise SystemExit("Could not register offline speech plugin")
+          main.write_text(code)
+          PY
       - name: Set Android app version
         env:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
