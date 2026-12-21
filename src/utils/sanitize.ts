@@ -12,6 +12,7 @@ import type {
   FontFamilyId,
   FontSizeId,
   NoteColorId,
+  NoteCoverStyleId,
   NoteItem,
   NoteTable,
   TableAccentId,
@@ -148,6 +149,8 @@ export function normalizeNoteForWrite(note: NoteItem, ownerId: string) {
   const fontFamily: FontFamilyId = VALID_FONTS.has(note.fontFamily) ? note.fontFamily : 'cairo';
   const fontSize: FontSizeId = VALID_SIZES.has(note.fontSize) ? note.fontSize : 'base';
   const textAlign: TextAlignId = VALID_ALIGNS.has(note.textAlign) ? note.textAlign : 'right';
+  const validCovers: NoteCoverStyleId[] = ['none', 'sea', 'forest', 'space', 'sunrise', 'mist'];
+  const coverStyle: NoteCoverStyleId = validCovers.includes(note.coverStyle ?? 'sea') ? (note.coverStyle ?? 'sea') : 'sea';
 
   return {
     ownerId,
@@ -159,6 +162,7 @@ export function normalizeNoteForWrite(note: NoteItem, ownerId: string) {
     fontFamily,
     fontSize,
     textAlign,
+    coverStyle,
     category: String(note.category ?? '').slice(0, LIMITS.CATEGORY_MAX),
     isPinned: Boolean(note.isPinned),
     isArchived: Boolean(note.isArchived),
