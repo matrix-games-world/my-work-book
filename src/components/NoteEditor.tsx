@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Check,
   Copy,
+  Image,
   MoreVertical,
   Pin,
   Plus,
@@ -27,6 +28,7 @@ import type {
   FontSizeId,
   NoteColorId,
   PaperStyleId,
+  NoteCoverStyleId,
   NoteItem,
   NoteTable,
   TextAlignId,
@@ -394,7 +396,23 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
 
       {/* Main Writing Canvas */}
       <main className={`paper-sheet paper-${draft.paperStyle ?? 'plain'} flex-1 w-full max-w-3xl mx-auto px-3 sm:px-6 pt-5 pb-12 space-y-5`}>
-        <div className="space-y-2">
+        <div className={`note-cover cover-${draft.coverStyle ?? 'sea'} rounded-2xl px-3 py-4 space-y-2`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-white/90 drop-shadow"><Image className="w-3.5 h-3.5" /> خلفية العنوان</span>
+            <select
+              aria-label="اختيار خلفية عنوان النوتة"
+              value={draft.coverStyle ?? 'sea'}
+              onChange={(e) => scheduleSave({ ...draft, coverStyle: e.target.value as NoteCoverStyleId, updatedAtMs: Date.now() })}
+              className="max-w-[145px] rounded-lg bg-black/20 text-white text-xs font-semibold px-2 py-1.5 border border-white/25 focus:outline-none"
+            >
+              <option value="sea">البحر الهادئ</option>
+              <option value="forest">الغابة الخضراء</option>
+              <option value="space">الفضاء</option>
+              <option value="sunrise">شروق الشمس</option>
+              <option value="mist">ضباب الجبال</option>
+              <option value="none">بدون خلفية</option>
+            </select>
+          </div>
           <input
             type="text"
             value={draft.title}
