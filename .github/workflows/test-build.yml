@@ -6,6 +6,8 @@ on:
       - 'package.json'
       - 'src/**'
       - 'index.html'
+      - 'public/app-icon.svg'
+      - 'public/icon.svg'
       - 'vite.config.ts'
       - 'tsconfig*.json'
       - '.github/workflows/test-build.yml'
@@ -24,9 +26,21 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Generate PWA and browser icons
+        run: |
+          npm install --no-save sharp
+          node --input-type=module <<'NODE'
+          import sharp from 'sharp';
+          await sharp('public/app-icon.svg').resize(192,192).png().toFile('public/pwa-192x192.png');
+          await sharp('public/app-icon.svg').resize(512,512).png().toFile('public/pwa-512x512.png');
+          await sharp('public/app-icon.svg').resize(512,512).png().toFile('public/pwa-maskable-512x512.png');
+          await sharp('public/app-icon.svg').resize(180,180).png().toFile('public/apple-touch-icon.png');
+          NODE
       - name: Type-check
         run: npm run lint
       - name: Build web app
+        env:
+          BUILD_TARGET: pages
         run: npm run build
       - name: Upload production build
         if: success()
