@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
+import { Browser } from '@capacitor/browser';
 import {
   GoogleAuthProvider,
   onAuthStateChanged,
@@ -12,12 +13,14 @@ import {
 import {
   Cloud,
   CloudOff,
+  Download,
   FilePlus2,
   LayoutGrid,
   List,
   LogOut,
   Moon,
   Plus,
+  RefreshCw,
   Search,
   Sun,
   Table2,
@@ -55,6 +58,8 @@ import type {
 import { createDefaultTable, generateSafeId } from './utils/sanitize';
 
 const APP_ICON_PATH = `${import.meta.env.BASE_URL}src/assets/images/app_icon_notaty_1797688329258.jpg`;
+const APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.0.0';
+const LATEST_RELEASE_API = 'https://api.github.com/repos/matrix-games-world/my-work-book/releases/latest';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -78,6 +83,9 @@ export default function App() {
   const [syncError, setSyncError] = useState<string | null>(null);
   const [migrating, setMigrating] = useState(false);
   const [iconFailed, setIconFailed] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState<'idle' | 'checking' | 'current' | 'available' | 'error'>('idle');
+  const [latestVersion, setLatestVersion] = useState('');
+  const [updateUrl, setUpdateUrl] = useState('');
 
   const createdRemoteIdsRef = useRef<Set<string>>(new Set());
 
@@ -200,6 +208,51 @@ export default function App() {
       await FirebaseAuthentication.signOut();
     }
     await signOut(auth);
+  };
+
+  const compareVersions = (left: string, right: string) => {
+    const a = left.split('.').map((part) => Number(part) || 0);
+    const b = right.split('.').map((part) => Number(part) || 0);
+    for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+      const difference = (a[i] || 0) - (b[i] || 0);
+      if (difference !== 0) return difference;
+    }
+    return 0;
+  };
+
+  const checkForUpdates = async () => {
+    setUpdateStatus('checking');
+    setLatestVersion('');
+    setUpdateUrl('');
+    try {
+      const response = await fetch(LATEST_RELEASE_API, {
+        headers: { Accept: 'application/vnd.github+json' },
+      });
+      if (!response.ok) throw new Error('تعذر الوصول إلى خادم التحديثات');
+      const release = await response.json();
+      const version = String(release.tag_name || '').replace(/^v/, '');
+      const apk = Array.isArray(release.assets)
+        ? release.assets.find((asset: { name?: string }) => asset.name === 'My-Workbook.apk')
+        : null;
+      if (!version || !apk?.browser_download_url) {
+        throw new Error('ملف التحديث غير جاهز');
+      }
+      setLatestVersion(version);
+      setUpdateUrl(apk.browser_download_url);
+      setUpdateStatus(compareVersions(version, APP_VERSION) > 0 ? 'available' : 'current');
+    } catch {
+      setUpdateStatus('error');
+    }
+  };
+
+  const downloadUpdate = async () => {
+    if (!updateUrl) return;
+    setAccountMenuOpen(false);
+    if (Capacitor.isNativePlatform()) {
+      await Browser.open({ url: updateUrl });
+    } else {
+      window.open(updateUrl, '_blank', 'noopener,noreferrer');
+    }
   };
 
   const handleMigrateLocalNotes = async () => {
@@ -578,6 +631,37 @@ export default function App() {
                   onClick={() => setAccountMenuOpen(false)}
                 />
                 <div className="absolute left-0 top-12 z-50 w-64 rounded-2xl bg-white dark:bg-[#1C1C19] border border-stone-200 dark:border-stone-700 shadow-xl p-4 space-y-3">
+                  <div className="space-y-2 border-b border-stone-200 dark:border-stone-800 pb-3">
+                    <button
+                      type="button"
+                      onClick={() => void checkForUpdates()}
+                      disabled={updateStatus === 'checking'}
+                      className="w-full min-h-[42px] px-3 flex items-center gap-2 rounded-xl text-sm font-semibold text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-60 transition-colors"
+                    >
+                      <RefreshCw className={`w-4 h-4 ${updateStatus === 'checking' ? 'animate-spin' : ''}`} />
+                      <span>{updateStatus === 'checking' ? 'جاري البحث عن تحديث...' : 'تحديث التطبيق'}</span>
+                    </button>
+                    {updateStatus === 'current' && (
+                      <p className="px-3 text-xs text-teal-700 dark:text-teal-400">أنت تستخدم أحدث إصدار ({APP_VERSION}).</p>
+                    )}
+                    {updateStatus === 'available' && (
+                      <div className="px-3 space-y-2">
+                        <p className="text-xs text-teal-700 dark:text-teal-400">يتوفر إصدار جديد: {latestVersion}</p>
+                        <button
+                          type="button"
+                          onClick={() => void downloadUpdate()}
+                          className="w-full min-h-[40px] rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold inline-flex items-center justify-center gap-2"
+                        >
+                          <Download className="w-4 h-4" />
+                          <span>تنزيل التحديث</span>
+                        </button>
+                        <p className="text-[11px] leading-relaxed text-stone-500 dark:text-stone-400">بعد التنزيل افتح الملف ووافق على تثبيته. لن تُحذف ملاحظاتك المحفوظة على السحابة.</p>
+                      </div>
+                    )}
+                    {updateStatus === 'error' && (
+                      <p className="px-3 text-xs text-rose-600 dark:text-rose-400">تعذر التحقق الآن. تأكد من الإنترنت وحاول مرة أخرى.</p>
+                    )}
+                  </div>
                   {user ? (
                     <>
                       <div className="space-y-0.5">
