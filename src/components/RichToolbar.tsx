@@ -6,6 +6,7 @@ import {
   Bold,
   CheckSquare,
   Highlighter,
+  Image,
   Italic,
   List,
   ListOrdered,
@@ -35,10 +36,12 @@ import type {
   TextColorId,
 } from '../types/note';
 
-type DrawerTab = null | 'font' | 'color' | 'textColor' | 'size' | 'paper';
+type DrawerTab = null | 'font' | 'color' | 'textColor' | 'size' | 'paper' | 'cover';
 
 interface RichToolbarProps {
   noteColor: NoteColorId;
+  coverStyle: import('../types/note').NoteCoverStyleId;
+  onChangeCoverStyle: (style: import('../types/note').NoteCoverStyleId) => void;
   paperStyle: PaperStyleId;
   onChangePaperStyle: (style: PaperStyleId) => void;
   textColor: TextColorId;
@@ -59,6 +62,8 @@ interface RichToolbarProps {
 
 export const RichToolbar: React.FC<RichToolbarProps> = ({
   noteColor,
+  coverStyle,
+  onChangeCoverStyle,
   paperStyle,
   onChangePaperStyle,
   textColor,
@@ -93,7 +98,7 @@ export const RichToolbar: React.FC<RichToolbarProps> = ({
     'bg-teal-700/12 dark:bg-teal-400/15 text-teal-800 dark:text-teal-300';
 
   return (
-    <div className="sticky bottom-0 left-0 right-0 z-30 border-t border-stone-200/90 dark:border-stone-800 bg-white/95 dark:bg-[#191916]/95 backdrop-blur-md pb-safe">
+    <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-stone-200/90 dark:border-stone-800 bg-white/95 dark:bg-[#191916]/95 backdrop-blur-md pb-safe">
       {/* Contextual Expandable Sheet Drawer */}
       {openDrawer && (
         <div className="max-w-3xl mx-auto px-4 pt-3 pb-2 border-b border-stone-200/70 dark:border-stone-800">
@@ -102,6 +107,7 @@ export const RichToolbar: React.FC<RichToolbarProps> = ({
               {openDrawer === 'font' && 'اختر نوع الخط'}
               {openDrawer === 'color' && 'لون خلفية النوتة'}
               {openDrawer === 'paper' && 'اختر شكل الورقة'}
+              {openDrawer === 'cover' && 'اختر صورة غلاف العنوان'}
               {openDrawer === 'textColor' && 'لون النص والتمييز'}
               {openDrawer === 'size' && 'حجم الخط والمحاذاة'}
             </span>
@@ -206,6 +212,33 @@ export const RichToolbar: React.FC<RichToolbarProps> = ({
                   aria-pressed={paperStyle === style.id}
                 >
                   <div className={`paper-sheet paper-${style.id} h-14 rounded-lg border border-stone-200/70 dark:border-stone-700/70`} />
+                  <span className="mt-1 block text-[11px] font-semibold text-stone-700 dark:text-stone-200">{style.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {openDrawer === 'cover' && (
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 pb-1">
+              {([
+                { id: 'sea', label: 'البحر' },
+                { id: 'forest', label: 'الغابة' },
+                { id: 'space', label: 'الفضاء' },
+                { id: 'sunrise', label: 'الشروق' },
+                { id: 'mist', label: 'الضباب' },
+                { id: 'none', label: 'بدون غلاف' },
+              ] as { id: import('../types/note').NoteCoverStyleId; label: string }[]).map((style) => (
+                <button
+                  key={style.id}
+                  type="button"
+                  onClick={() => {
+                    onChangeCoverStyle(style.id);
+                    setOpenDrawer(null);
+                  }}
+                  aria-pressed={coverStyle === style.id}
+                  className={`rounded-xl border p-1.5 text-center transition-colors ${coverStyle === style.id ? 'border-teal-700 bg-teal-50 dark:border-teal-400 dark:bg-teal-950/40' : 'border-stone-200 dark:border-stone-700'}`}
+                >
+                  <div className={`note-card-cover cover-${style.id} h-14 rounded-lg border border-stone-200/70 dark:border-stone-700/70`} />
                   <span className="mt-1 block text-[11px] font-semibold text-stone-700 dark:text-stone-200">{style.label}</span>
                 </button>
               ))}
@@ -386,6 +419,15 @@ export const RichToolbar: React.FC<RichToolbarProps> = ({
           className={`${btnBase} ${openDrawer === 'color' ? activeBtn : ''}`}
         >
           <Palette className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => toggleDrawer('cover')}
+          aria-label="صورة غلاف العنوان"
+          className={`${btnBase} ${openDrawer === 'cover' ? activeBtn : ''}`}
+        >
+          <Image className="w-4 h-4" />
         </button>
 
         <button
