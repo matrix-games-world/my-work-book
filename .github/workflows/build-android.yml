@@ -44,6 +44,21 @@ jobs:
         run: npm run build
       - name: Add Android platform
         run: npx cap add android
+      - name: Add reliable Maven repository mirrors
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for name in ("android/build.gradle", "android/settings.gradle"):
+              p = Path(name)
+              if not p.exists():
+                  continue
+              s = p.read_text()
+              s = s.replace("mavenCentral()", """maven { url 'https://repo1.maven.org/maven2' }
+                      mavenCentral()""")
+              s = s.replace("google()", """maven { url 'https://maven.google.com' }
+                      google()""")
+              p.write_text(s)
+          PY
       - name: Generate branded Android launcher icons
         run: |
           npm install --no-save sharp
