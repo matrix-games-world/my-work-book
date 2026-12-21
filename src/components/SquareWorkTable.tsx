@@ -1,4 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { SpeechRecognition } from '@capacitor-community/speech-recognition';
 import { Calculator, Mic, MicOff, Minus, Palette, Plus, Trash2, X } from 'lucide-react';
 import { LIMITS, TABLE_ACCENT_MAP, TABLE_ACCENTS } from '../constants/theme';
 import type { NoteTable, TableAccentId } from '../types/note';
@@ -27,7 +29,6 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
   const [isCalculated, setIsCalculated] = useState(false);
   const [listeningRowId, setListeningRowId] = useState<string | null>(null);
   const [voiceError, setVoiceError] = useState('');
-  const recognitionRef = useRef<{ start: () => void; stop: () => void; onresult: ((event: any) => void) | null; onerror: ((event: any) => void) | null; onend: (() => void) | null } | null>(null);
 
   const accent = TABLE_ACCENT_MAP[table.accent] ?? TABLE_ACCENT_MAP.teal;
   const grandPrice = computeTableGrandPrice(table);
@@ -287,72 +288,94 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
                   type="button"
                   aria-label={listeningRowId === row.id ? 'إيقاف التسجيل الصوتي' : 'إملاء اسم الشغل بالصوت'}
                   title={listeningRowId === row.id ? 'إيقاف التسجيل' : 'اتكلم لإدخال الشغل'}
-                  onClick={() => {
+                  onClick={async () => {
                     setVoiceError('');
                     if (listeningRowId === row.id) {
-                      recognitionRef.current?.stop();
+                      try {
+                        if (Capacitor.isNativePlatform()) await SpeechRecognition.stop();
+                      } catch {}
                       setListeningRowId(null);
                       return;
                     }
-                    const SpeechRecognitionCtor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-                    if (!SpeechRecognitionCtor) {
-                      setVoiceError('الإملاء الصوتي غير مدعوم في هذا المتصفح. جرّب فتح التطبيق من Chrome.');
+
+                    const corrections: Array<[RegExp, string]> = [
+                      [/تقفيل الشنط/gi, 'تقفيل الشنط'],
+                      [/تركيب السوسته|تركيب سوسته/gi, 'تركيب سوستة'],
+                      [/تركيب اليد|تركيب الايد/gi, 'تركيب يد'],
+                      [/تبطين الشنطه|تبطين الشنطة/gi, 'تبطين الشنطة'],
+                      [/قص القماش/gi, 'قص القماش'],
+                      [/تجميع الشنطه|تجميع الشنطة/gi, 'تجميع الشنطة'],
+                      [/تشطيب الشنطه|تشطيب الشنطة/gi, 'تشطيب الشنطة'],
+                      [/خياطه/gi, 'خياطة'],
+                      [/تخريم/gi, 'تخريم'],
+                    ];
+                    const saveSpokenText = (value: string) => {
+                      const cleaned = corrections.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), value.trim());
+                      if (!cleaned) return;
+                      const current = table.rows.find((r) => r.id === row.id)?.job ?? '';
+                      updateRow(row.id, 'job', current ? `${current} ${cleaned}` : cleaned);
+                    };
+
+                    if (Capacitor.isNativePlatform()) {
+                      setListeningRowId(row.id);
+                      try {
+                        const permission = await SpeechRecognition.requestPermissions();
+                        if (permission.speechRecognition !== 'granted') {
+                          throw new Error('permission');
+                        }
+                        const availability = await SpeechRecognition.available();
+                        if (!availability.available) {
+                          throw new Error('unavailable');
+                        }
+                        const result = await SpeechRecognition.start({
+                          language: 'ar-EG',
+                          maxResults: 1,
+                          popup: true,
+                          prompt: 'اتكلم لإضافة وصف الشغل',
+                          partialResults: false,
+                        });
+                        saveSpokenText(result.matches?.[0] ?? '');
+                      } catch (error: any) {
+                        const message = String(error?.message ?? error ?? '');
+                        setVoiceError(
+                          message === 'permission'
+                            ? 'اسمح للتطبيق باستخدام الميكروفون من النافذة اللي هتظهر.'
+                            : message === 'unavailable' || /not available|unavailable/i.test(message)
+                              ? 'خدمة التعرف على الكلام مش متاحة على الجهاز. فعّل تطبيق Google للتعرف على الكلام.'
+                              : /denied|permission/i.test(message)
+                                ? 'إذن الميكروفون مرفوض. افتح إعدادات التطبيق واسمح بالميكروفون فقط.'
+                                : 'تعذر تشغيل الإملاء الصوتي. تأكد من اتصال الإنترنت وخدمة Google للتعرف على الكلام ثم جرّب مرة أخرى.'
+                        );
+                      } finally {
+                        setListeningRowId(null);
+                      }
                       return;
                     }
-                    recognitionRef.current?.stop();
+
+                    const SpeechRecognitionCtor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+                    if (!SpeechRecognitionCtor) {
+                      setVoiceError('الإملاء الصوتي غير مدعوم في هذا المتصفح. جرّب فتح الموقع من Chrome.');
+                      return;
+                    }
                     const recognition = new SpeechRecognitionCtor();
                     recognition.lang = 'ar-EG';
                     recognition.continuous = false;
                     recognition.interimResults = false;
-                    recognition.onresult = (event: any) => {
-                      const spoken = String(event.results?.[0]?.[0]?.transcript ?? '').trim();
-                      const corrections: Array<[RegExp, string]> = [
-                        [/تقفيل الشنط/gi, 'تقفيل الشنط'],
-                        [/تركيب السوسته|تركيب سوسته/gi, 'تركيب سوستة'],
-                        [/تركيب اليد|تركيب الايد/gi, 'تركيب يد'],
-                        [/تبطين الشنطه|تبطين الشنطة/gi, 'تبطين الشنطة'],
-                        [/قص القماش/gi, 'قص القماش'],
-                        [/تجميع الشنطه|تجميع الشنطة/gi, 'تجميع الشنطة'],
-                        [/تشطيب الشنطه|تشطيب الشنطة/gi, 'تشطيب الشنطة'],
-                        [/خياطه/gi, 'خياطة'],
-                        [/تخريم/gi, 'تخريم'],
-                      ];
-                      const cleaned = corrections.reduce((value, [pattern, replacement]) => value.replace(pattern, replacement), spoken);
-                      const current = table.rows.find((r) => r.id === row.id)?.job ?? '';
-                      updateRow(row.id, 'job', current ? `${current} ${cleaned}` : cleaned);
-                    };
+                    recognition.onresult = (event: any) => saveSpokenText(String(event.results?.[0]?.[0]?.transcript ?? ''));
                     recognition.onerror = (event: any) => {
                       const error = String(event?.error || '');
-                      setVoiceError(error === 'not-allowed' || error === 'service-not-allowed' ? 'إذن المايك مرفوض. اسمح للتطبيق باستخدام الميكروفون من إعدادات الهاتف.' : error === 'no-speech' ? 'ما سمعتش كلام. اتكلم بعد بدء الاستماع.' : error === 'network' ? 'خدمة تحويل الصوت إلى نص تحتاج اتصال إنترنت.' : 'ما سمعتش الكلام بوضوح. قرّب الموبايل واتكلم تاني.');
+                      setVoiceError(error === 'not-allowed' || error === 'service-not-allowed' ? 'إذن المايك مرفوض. اسمح باستخدام الميكروفون من إعدادات الهاتف.' : error === 'no-speech' ? 'ما سمعتش كلام. اتكلم بعد بدء الاستماع.' : error === 'network' ? 'خدمة تحويل الصوت إلى نص تحتاج اتصال إنترنت.' : 'ما سمعتش الكلام بوضوح. قرّب الموبايل واتكلم تاني.');
                       setListeningRowId(null);
                     };
                     recognition.onend = () => setListeningRowId(null);
-                    recognitionRef.current = recognition;
                     try {
-                      // Ask Android/WebView for microphone permission before starting speech recognition.
-                      if (navigator.mediaDevices?.getUserMedia) {
-                        navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
-                          stream.getTracks().forEach((track) => track.stop());
-                          try {
-                            recognition.start();
-                            setListeningRowId(row.id);
-                          } catch {
-                            setVoiceError('إذن المايك اتسمح، لكن خدمة تحويل الصوت إلى نص غير متاحة. جرّب Chrome أو فعّل خدمة Google للتعرّف على الكلام.');
-                            setListeningRowId(null);
-                          }
-                        }).catch(() => {
-                          setVoiceError('لازم تسمح باستخدام الميكروفون من إعدادات الهاتف ثم تجرب مرة تانية.');
-                          setListeningRowId(null);
-                        });
-                      } else {
-                        recognition.start();
-                        setListeningRowId(row.id);
-                      }
+                      recognition.start();
+                      setListeningRowId(row.id);
                     } catch {
                       setVoiceError('تعذر تشغيل المايك. تأكد من إذن الميكروفون وخدمة تحويل الكلام إلى نص.');
                       setListeningRowId(null);
                     }
-                  }}
+                  }}}}
                   className={`shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-lg transition-colors ${listeningRowId === row.id ? 'bg-rose-100 text-rose-600 dark:bg-rose-950/50 dark:text-rose-300 animate-pulse' : 'text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/40'}`}
                 >
                   {listeningRowId === row.id ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
