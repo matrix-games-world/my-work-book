@@ -65,7 +65,7 @@ import type {
 } from './types/note';
 import { createDefaultTable, generateSafeId } from './utils/sanitize';
 
-const APP_ICON_PATH = `${import.meta.env.BASE_URL}my-workbook-logo.svg`;
+const APP_ICON_PATH = `${import.meta.env.BASE_URL}my-workbook-logo.svg?v=2`;
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.0.0';
 const LATEST_RELEASE_API = 'https://api.github.com/repos/matrix-games-world/my-work-book/releases/latest';
 
