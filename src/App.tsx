@@ -83,6 +83,19 @@ interface OfflineSpeechPlugin {
 }
 const OfflineSpeech = registerPlugin<OfflineSpeechPlugin>('OfflineSpeech');
 
+
+function mergeNotes(localNotes: NoteItem[], remoteNotes: NoteItem[]): NoteItem[] {
+  const byId = new Map<string, NoteItem>();
+  for (const note of [...localNotes, ...remoteNotes]) {
+    const current = byId.get(note.id);
+    if (!current || note.updatedAtMs >= current.updatedAtMs) byId.set(note.id, note);
+  }
+  return Array.from(byId.values()).sort((a, b) => {
+    if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+    return b.updatedAtMs - a.updatedAtMs;
+  });
+}
+
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
@@ -220,7 +233,22 @@ export default function App() {
       uid,
       (remoteNotes) => {
         remoteNotes.forEach((n) => createdRemoteIdsRef.current.add(n.id));
-        setNotes(remoteNotes);
+        const localNotes = loadLocalNotes();
+        const remoteIds = new Set(remoteNotes.map((n) => n.id));
+        const localOnly = localNotes.filter((n) => !remoteIds.has(n.id));
+        setNotes((current) => mergeNotes(current, remoteNotes));
+        if (localOnly.length && navigator.onLine) {
+          void (async () => {
+            for (const localNote of localOnly) {
+              try {
+                await createNoteRemote(uid, { ...localNote, ownerId: uid });
+                createdRemoteIdsRef.current.add(localNote.id);
+              } catch {
+                setSyncError('النوتة محفوظة على الجهاز، وسيُعاد رفعها عند اتصال الإنترنت.');
+              }
+            }
+          })();
+        }
       },
       (err) => {
         setSyncError(
@@ -234,11 +262,11 @@ export default function App() {
     return unsubscribe;
   }, [authReady, user]);
 
-  // Persist local notes when in guest mode
+  // Keep a durable device copy even while signed in or temporarily offline.
   useEffect(() => {
-    if (!authReady || user) return;
+    if (!authReady) return;
     saveLocalNotes(notes);
-  }, [authReady, user, notes]);
+  }, [authReady, notes]);
 
   const updatePrefs = (patch: Partial<Omit<UserPreferences, 'ownerId'>>) => {
     setPrefs((prev) => {
@@ -355,7 +383,16 @@ export default function App() {
     try {
       const remoteNotes = await fetchUserNotesRemote(user.uid);
       remoteNotes.forEach((note) => createdRemoteIdsRef.current.add(note.id));
-      setNotes(remoteNotes);
+      const localNotes = loadLocalNotes();
+      const remoteIds = new Set(remoteNotes.map((note) => note.id));
+      const localOnly = localNotes.filter((note) => !remoteIds.has(note.id));
+      for (const note of localOnly) {
+        await createNoteRemote(user.uid, { ...note, ownerId: user.uid });
+        createdRemoteIdsRef.current.add(note.id);
+      }
+      const merged = mergeNotes(localNotes, await fetchUserNotesRemote(user.uid));
+      setNotes(merged);
+      saveLocalNotes(merged);
       setSaveStatus('saved');
     } catch {
       setSyncError('تعذرت المزامنة الآن. تحقق من الإنترنت وحاول مرة أخرى.');
@@ -421,14 +458,9 @@ export default function App() {
     setMigrating(true);
     try {
       for (const localNote of pendingLocalNotes) {
-        const cleanId = generateSafeId('note');
-        await createNoteRemote(user.uid, {
-          ...localNote,
-          id: cleanId,
-          ownerId: user.uid,
-        });
+        await createNoteRemote(user.uid, { ...localNote, ownerId: user.uid });
+        createdRemoteIdsRef.current.add(localNote.id);
       }
-      clearLocalNotes();
       setPendingLocalNotes([]);
     } catch {
       setSyncError('تعذر نقل بعض الملاحظات المحلية.');
@@ -464,7 +496,8 @@ export default function App() {
       updatedAtMs: now,
     };
 
-    setNotes((prev) => [newNote, ...prev]);
+    saveLocalNotes([newNote, ...notes.filter((note) => note.id !== id)]);
+    setNotes((prev) => [newNote, ...prev.filter((note) => note.id !== id)]);
     setActiveNoteId(id);
 
     if (user) {
@@ -483,6 +516,7 @@ export default function App() {
   };
 
   const persistNoteUpdate = (updated: NoteItem) => {
+    saveLocalNotes(mergeNotes(notes, [updated]));
     setNotes((prev) =>
       prev
         .map((n) => (n.id === updated.id ? updated : n))
