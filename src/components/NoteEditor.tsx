@@ -338,8 +338,8 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       lines.push(`\n${t.title || 'جدول الشغل'} (${t.col1Label} | ${t.col2Label} | ${t.col3Label || 'السعر'})`);
       t.rows.forEach((r) => {
         if (r.job.trim() || r.count.trim() || r.price.trim()) {
-          const sub = computeRowSubtotal(r);
-          lines.push(`• ${r.job || '—'} : عدد ${r.count || '0'} × سعر ${r.price || '0'} قرش = ${formatNumber(sub)} جنيه`);
+          const sub = computeRowSubtotal(r, t.priceUnit ?? 'piastre');
+          lines.push(`• ${r.job || '—'} : عدد ${r.count || '0'} × سعر ${r.price || '0'} ${(t.priceUnit ?? 'piastre') === 'pound' ? 'جنيه' : 'قرش'} = ${formatNumber(sub)} جنيه`);
         }
       });
       lines.push(`إجمالي الشغل: ${formatNumber(computeTableGrandPrice(t))} جنيه`);
