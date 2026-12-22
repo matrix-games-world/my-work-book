@@ -1028,6 +1028,53 @@ jobs:
           main.write_text(code)
           PY
 
+      - name: Add native Android Save toast
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          app_id = "com.matrixgamesworld.myworkbook"
+          package_path = Path("android/app/src/main/java") / Path(*app_id.split("."))
+          package_path.mkdir(parents=True, exist_ok=True)
+          plugin = """package com.matrixgamesworld.myworkbook;
+
+          import android.widget.Toast;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+
+          @CapacitorPlugin(name = "NativeToast")
+          public class NativeToastPlugin extends Plugin {
+              @PluginMethod
+              public void showSaveToast(PluginCall call) {
+                  getActivity().runOnUiThread(() ->
+                      Toast.makeText(getContext(), "Save", Toast.LENGTH_SHORT).show()
+                  );
+                  call.resolve();
+              }
+          }
+          """
+          (package_path / "NativeToastPlugin.java").write_text(plugin)
+
+          main_files = list(Path("android/app/src/main/java").rglob("MainActivity.java"))
+          if len(main_files) != 1:
+              raise SystemExit(f"Expected one MainActivity.java, found {len(main_files)}")
+          main = main_files[0]
+          code = main.read_text()
+          import_line = "import com.matrixgamesworld.myworkbook.NativeToastPlugin;"
+          if import_line not in code:
+              anchor = "import com.matrixgamesworld.myworkbook.OnlineSpeechPlugin;"
+              if anchor not in code:
+                  raise SystemExit("OnlineSpeechPlugin import missing in MainActivity")
+              code = code.replace(anchor, anchor + "\\n" + import_line, 1)
+          if "registerPlugin(NativeToastPlugin.class);" not in code:
+              anchor = "registerPlugin(OnlineSpeechPlugin.class);"
+              if anchor not in code:
+                  raise SystemExit("OnlineSpeechPlugin registration missing")
+              code = code.replace(anchor, anchor + "\\n        registerPlugin(NativeToastPlugin.class);", 1)
+          main.write_text(code)
+          PY
+
       - name: Set Android app version
         env:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
