@@ -39,9 +39,9 @@ export const NoteCard: React.FC<NoteCardProps> = ({ note, onOpen, onTogglePin, c
       className={`group relative rounded-2xl border ${colorOpt.cardClass} ${colorOpt.borderClass} ${compact ? 'aspect-square overflow-hidden p-3 gap-2' : 'p-4 gap-3'} cursor-pointer transition-transform duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 flex flex-col`}
     >
       {/* Scenic title strip */}
-      <div className={`note-card-cover cover-${note.coverStyle ?? 'sea'} -mx-2 -mt-2 px-3 py-2.5 rounded-xl flex items-start justify-between gap-2`}>
+      <div className={`note-card-cover cover-${note.coverStyle ?? 'sea'} -mx-2 -mt-2 ${compact ? 'min-h-[58px] px-2 py-2' : 'px-3 py-2.5'} rounded-xl flex items-center justify-between gap-2`}>
         <h3
-          className={`${compact ? 'text-sm' : 'text-base'} font-bold leading-snug line-clamp-2 min-w-0 flex-1 text-white drop-shadow`}
+          className={`${compact ? 'text-[13px]' : 'text-base'} font-bold leading-snug line-clamp-2 min-w-0 flex-1 break-words [overflow-wrap:anywhere] text-white drop-shadow`}
           style={{ fontFamily: fontOpt.cssFamily }}
         >
           {note.title.trim() || (firstTable ? firstTable.title || 'جدول جديد' : 'نوتة بدون عنوان')}
