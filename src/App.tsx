@@ -78,8 +78,14 @@ const ApkInstaller = registerPlugin<ApkInstallerPlugin>('ApkInstaller');
 
 interface NativeToastPlugin {
   showSaveToast(): Promise<void>;
+  showCloudSaveToast(): Promise<void>;
 }
 const NativeToast = registerPlugin<NativeToastPlugin>('NativeToast');
+
+interface DriveBackupPlugin {
+  authorizeAndUploadBackup(options: { json: string; fileName: string }): Promise<{ fileId: string; fileName: string; webViewLink?: string }>;
+}
+const DriveBackup = registerPlugin<DriveBackupPlugin>('DriveBackup');
 
 interface OfflineSpeechPlugin {
   getModelStatus(): Promise<{ downloaded: boolean; sizeBytes: number }>;
@@ -130,8 +136,16 @@ export default function App() {
       void NativeToast.showSaveToast().catch(() => {});
     }
   };
+  const lastCloudToastAtRef = useRef(0);
+  const showCloudSaveToast = () => {
+    const now = Date.now();
+    if (!Capacitor.isNativePlatform() || now - lastCloudToastAtRef.current < 4000) return;
+    lastCloudToastAtRef.current = now;
+    void NativeToast.showCloudSaveToast().catch(() => {});
+  };
   const [syncError, setSyncError] = useState<string | null>(null);
   const [manualSyncing, setManualSyncing] = useState(false);
+  const [driveBackupBusy, setDriveBackupBusy] = useState(false);
   const [migrating, setMigrating] = useState(false);
   const [iconFailed, setIconFailed] = useState(false);
   const [updateStatus, setUpdateStatus] = useState<'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'installing' | 'error'>('idle');
@@ -444,6 +458,7 @@ export default function App() {
       setNotes(merged);
       saveLocalNotes(merged);
       setSaveStatus('saved');
+      showCloudSaveToast();
     } catch {
       setSyncError('تعذرت المزامنة الآن. تحقق من الإنترنت وحاول مرة أخرى.');
     } finally {
@@ -452,24 +467,45 @@ export default function App() {
   };
 
 
-  const handleBackupData = () => {
+  const handleBackupData = async () => {
+    if (driveBackupBusy) return;
+    const allNotes = mergeNotes(loadLocalNotes(), notes);
     const payload = {
       app: 'My Workbook',
       formatVersion: 1,
       exportedAt: new Date().toISOString(),
-      notes,
+      account: user?.email ?? null,
+      notes: allNotes,
       preferences: prefs,
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const json = JSON.stringify(payload, null, 2);
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const fileName = `My Workbook Backup ${stamp}.json`;
+    setAccountMenuOpen(false);
+    if (Capacitor.isNativePlatform()) {
+      setDriveBackupBusy(true);
+      try {
+        await DriveBackup.authorizeAndUploadBackup({ json, fileName });
+        window.alert('تم حفظ النسخة الاحتياطية بنجاح في Google Drive.');
+      } catch (error) {
+        const message = String((error as { message?: string })?.message ?? '');
+        window.alert(message.toLowerCase().includes('cancel') || message.includes('رفض')
+          ? 'لم يتم منح إذن Google Drive، ولم يتم رفع أي ملف.'
+          : 'تعذر حفظ النسخة في Google Drive. تأكد من الإنترنت ومن تفعيل Google Drive API ثم حاول مرة أخرى.');
+      } finally {
+        setDriveBackupBusy(false);
+      }
+      return;
+    }
+    const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `my-workbook-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = fileName;
     document.body.appendChild(link);
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
-    setAccountMenuOpen(false);
   };
 
   const handleRestoreData = async (file?: File) => {
@@ -528,6 +564,7 @@ export default function App() {
       setPendingLocalNotes([]);
       setSyncError(null);
       setSaveStatus('saved');
+      showCloudSaveToast();
     } catch (error) {
       const code = String((error as { code?: string })?.code ?? 'unknown');
       setSyncError(
@@ -577,6 +614,7 @@ export default function App() {
         .then(() => {
           createdRemoteIdsRef.current.add(id);
           setSaveStatus('saved');
+          showCloudSaveToast();
         })
         .catch(() => {
           setSyncError('تعذر إنشاء الملاحظة على السحابة.');
@@ -606,7 +644,10 @@ export default function App() {
             createdRemoteIdsRef.current.add(updated.id);
           });
       void op
-        .then(() => setSaveStatus('saved'))
+        .then(() => {
+          setSaveStatus('saved');
+          showCloudSaveToast();
+        })
         .catch(() => setSyncError('تعذر حفظ التعديلات على السحابة.'));
     } else {
       setSaveStatus('local');
@@ -688,6 +729,7 @@ export default function App() {
         .then(() => {
           createdRemoteIdsRef.current.add(id);
           setSaveStatus('saved');
+          showCloudSaveToast();
         })
         .catch(() => setSyncError('تعذر نسخ النوتة.'));
     }
@@ -967,8 +1009,8 @@ export default function App() {
                     <p className="text-[10px] leading-5 text-stone-500 dark:text-stone-400">تنزيل اختياري لمرة واحدة، ولا يدخل ضمن حجم ملف تثبيت التطبيق.</p>
                   </div>
                   <div className="space-y-1 border-b border-stone-200 dark:border-stone-800 pb-3">
-                    <button type="button" onClick={handleBackupData} className="w-full min-h-[46px] px-3 flex items-center gap-3 rounded-xl text-sm font-semibold text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800">
-                      <Download className="w-5 h-5 text-teal-700 dark:text-teal-400" /><span>نسخ احتياطي للنوتات</span>
+                    <button type="button" onClick={() => void handleBackupData()} disabled={driveBackupBusy} className="w-full min-h-[46px] px-3 flex items-center gap-3 rounded-xl text-sm font-semibold text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-60">
+                      <Download className="w-5 h-5 text-teal-700 dark:text-teal-400" /><span>{driveBackupBusy ? 'جاري رفع النسخة إلى Google Drive...' : 'نسخة احتياطية إلى Google Drive'}</span>
                     </button>
                     <label className="w-full min-h-[46px] px-3 flex items-center gap-3 rounded-xl text-sm font-semibold text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer">
                       <FileUp className="w-5 h-5 text-teal-700 dark:text-teal-400" /><span>استعادة نسخة احتياطية</span>
