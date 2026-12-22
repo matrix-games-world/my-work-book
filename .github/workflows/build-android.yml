@@ -107,7 +107,7 @@ jobs:
           if marker not in s:
               raise SystemExit("Android dependencies block not found")
           if "com.google.android.gms:play-services-auth" not in s:
-              s = s.replace(marker, marker + '\n    implementation "com.google.android.gms:play-services-auth:22.0.0"', 1)
+              s = s.replace(marker, marker + '\n    implementation "com.google.android.gms:play-services-auth:21.6.0"', 1)
           p.write_text(s)
           PY
       - name: Sync Capacitor
