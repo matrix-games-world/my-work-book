@@ -109,7 +109,12 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       }
       onSave(draftRef.current);
     };
-    const onVisibilityChange = () => { if (document.visibilityState === 'hidden') flushDraft(); };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushDraft();
+        onShowSaveToast();
+      }
+    };
     window.addEventListener('pagehide', flushDraft);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
