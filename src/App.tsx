@@ -506,14 +506,35 @@ export default function App() {
   const handleMigrateLocalNotes = async () => {
     if (!user || pendingLocalNotes.length === 0) return;
     setMigrating(true);
+    setSyncError(null);
     try {
+      // Local storage may contain notes that already exist in Firestore.
+      // Check cloud documents first so we never try to create an existing note.
+      const remoteNotes = await fetchUserNotesRemote(user.uid);
+      const remoteById = new Map(remoteNotes.map((note) => [note.id, note]));
       for (const localNote of pendingLocalNotes) {
-        await createNoteRemote(user.uid, { ...localNote, ownerId: user.uid });
+        const remoteNote = remoteById.get(localNote.id);
+        if (!remoteNote) {
+          await createNoteRemote(user.uid, { ...localNote, ownerId: user.uid });
+        } else if (localNote.updatedAtMs > remoteNote.updatedAtMs + 1500) {
+          await updateNoteContentRemote(user.uid, { ...localNote, ownerId: user.uid });
+        }
         createdRemoteIdsRef.current.add(localNote.id);
       }
+      const latestRemote = await fetchUserNotesRemote(user.uid);
+      const merged = mergeNotes(loadLocalNotes(), latestRemote);
+      setNotes(merged);
+      saveLocalNotes(merged);
       setPendingLocalNotes([]);
-    } catch {
-      setSyncError('تعذر نقل بعض الملاحظات المحلية.');
+      setSyncError(null);
+      setSaveStatus('saved');
+    } catch (error) {
+      const code = String((error as { code?: string })?.code ?? 'unknown');
+      setSyncError(
+        code === 'permission-denied'
+          ? 'فايربيز رفضت رفع ملاحظة (permission-denied). راجع صلاحية الحساب وقواعد Firestore. ملاحظاتك ما زالت محفوظة على الجهاز.'
+          : 'تعذر نقل الملاحظات للسحابة (' + code + '). ملاحظاتك ما زالت محفوظة على الجهاز.'
+      );
     } finally {
       setMigrating(false);
     }
