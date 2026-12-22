@@ -262,6 +262,46 @@ export default function App() {
     return unsubscribe;
   }, [authReady, user]);
 
+  // Retry pending local changes automatically on startup and when connectivity returns.
+  useEffect(() => {
+    if (!authReady || !user) return;
+    let active = true;
+    const retryPendingNotes = async () => {
+      if (!navigator.onLine) return;
+      try {
+        const localNotes = loadLocalNotes();
+        const remoteNotes = await fetchUserNotesRemote(user.uid);
+        const remoteById = new Map(remoteNotes.map((note) => [note.id, note]));
+        for (const localNote of localNotes) {
+          if (!active) return;
+          const remoteNote = remoteById.get(localNote.id);
+          if (!remoteNote) {
+            await createNoteRemote(user.uid, { ...localNote, ownerId: user.uid });
+          } else if (localNote.updatedAtMs > remoteNote.updatedAtMs + 1500) {
+            await updateNoteContentRemote(user.uid, { ...localNote, ownerId: user.uid });
+          }
+          createdRemoteIdsRef.current.add(localNote.id);
+        }
+        if (!active) return;
+        const latestRemote = await fetchUserNotesRemote(user.uid);
+        const merged = mergeNotes(loadLocalNotes(), latestRemote);
+        setNotes(merged);
+        saveLocalNotes(merged);
+        setSyncError(null);
+        setSaveStatus('saved');
+      } catch {
+        if (active) setSyncError('النوتات محفوظة على الجهاز، وسيُعاد رفعها عند عودة الاتصال.');
+      }
+    };
+    const onOnline = () => { void retryPendingNotes(); };
+    window.addEventListener('online', onOnline);
+    void retryPendingNotes();
+    return () => {
+      active = false;
+      window.removeEventListener('online', onOnline);
+    };
+  }, [authReady, user]);
+
   // Keep a durable device copy even while signed in or temporarily offline.
   useEffect(() => {
     if (!authReady) return;
