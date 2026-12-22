@@ -970,7 +970,7 @@ jobs:
                       call.resolve();
                   } catch (Exception error) {
                       stopNow();
-                      call.reject(error.getMessage() == null ? "تعذر بدء المايك الأونلاين" : error.getMessage(), error);
+                      call.reject("تعذر بدء المايك. تأكد من اتصال الإنترنت وتفعيل خدمة التعرف على الكلام في الهاتف.", error);
                   }
               }
 
