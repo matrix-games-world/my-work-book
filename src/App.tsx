@@ -120,6 +120,14 @@ export default function App() {
   const [calculatorDisplay, setCalculatorDisplay] = useState('0');
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'local'>('local');
+  const [saveToastVisible, setSaveToastVisible] = useState(false);
+  const saveToastTimerRef = useRef<number | null>(null);
+
+  const showSaveToast = () => {
+    setSaveToastVisible(true);
+    if (saveToastTimerRef.current) window.clearTimeout(saveToastTimerRef.current);
+    saveToastTimerRef.current = window.setTimeout(() => setSaveToastVisible(false), 1900);
+  };
   const [syncError, setSyncError] = useState<string | null>(null);
   const [manualSyncing, setManualSyncing] = useState(false);
   const [migrating, setMigrating] = useState(false);
@@ -765,7 +773,14 @@ export default function App() {
           onDuplicate={handleDuplicate}
           onDelete={(id) => setDeleteTargetId(id)}
           onBack={handleCloseEditor}
+          onShowSaveToast={showSaveToast}
         />
+        {saveToastVisible && (
+          <div role="status" aria-live="polite" className="fixed bottom-7 left-1/2 -translate-x-1/2 z-[120] flex items-center gap-2 rounded-xl bg-[#292929]/95 px-4 py-2.5 text-white text-sm font-semibold shadow-xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-2 duration-200">
+            <img src={APP_ICON_PATH} alt="" className="w-6 h-6 rounded-md object-cover" />
+            <span>Save</span>
+          </div>
+        )}
         <OfflineIndicator />
         {deleteTargetId && (
           <DeleteModal
