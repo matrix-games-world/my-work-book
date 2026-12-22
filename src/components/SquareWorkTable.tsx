@@ -15,6 +15,62 @@ interface OnlineSpeechPlugin {
   addListener(eventName: 'onlineSpeechResult', listener: (event: { text?: string; isPartial?: boolean; isFinal?: boolean; error?: string }) => void): Promise<{ remove: () => Promise<void> }>;
 }
 const OnlineSpeech = registerPlugin<OnlineSpeechPlugin>('OnlineSpeech');
+
+const WORK_TERMS = [
+  'وش', 'ضهر', 'سلاسل', 'حاجز', 'تفتيح', 'تقفيل', 'تجميع',
+  'عصافير', 'كتافات', 'فيبيا', 'بندات', 'سوستة', 'شبك',
+  'سيفيفا', 'جيب', 'جيوب', 'جنب', 'سلفانة', 'تثبيت',
+  'بطانة', 'تبطين', 'شد',
+];
+
+const normalizeSpeechWord = (value: string) =>
+  value.normalize('NFC')
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي');
+
+const speechEditDistance = (a: string, b: string): number => {
+  const previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let diagonal = previous[0];
+    previous[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const above = previous[j];
+      previous[j] = Math.min(
+        previous[j] + 1,
+        previous[j - 1] + 1,
+        diagonal + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+      diagonal = above;
+    }
+  }
+  return previous[b.length];
+};
+
+// Correct only unambiguous one-letter recognition slips in known workshop terms.
+const correctWorkTerms = (value: string): string =>
+  value.replace(/[\u0621-\u064A]+/g, (word) => {
+    const normalized = normalizeSpeechWord(word);
+    const exact = WORK_TERMS.find((term) => normalizeSpeechWord(term) === normalized);
+    if (exact) return exact;
+    if (Array.from(normalized).length < 5) return word;
+    let best: string | null = null;
+    let bestDistance = 2;
+    let tied = false;
+    for (const term of WORK_TERMS) {
+      const candidate = normalizeSpeechWord(term);
+      if (Math.abs(candidate.length - normalized.length) > 1) continue;
+      const distance = speechEditDistance(normalized, candidate);
+      if (distance < bestDistance) {
+        best = term;
+        bestDistance = distance;
+        tied = false;
+      } else if (distance === bestDistance) {
+        tied = true;
+      }
+    }
+    return best && bestDistance === 1 && !tied ? best : word;
+  });
 import { Calculator, Mic, MicOff, Minus, Palette, Plus, Trash2, X } from 'lucide-react';
 import { LIMITS, TABLE_ACCENT_MAP, TABLE_ACCENTS } from '../constants/theme';
 import type { NoteTable, TableAccentId } from '../types/note';
@@ -352,7 +408,8 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
                           setListeningRowId(null);
                           return;
                         }
-                        const part = String(event.text ?? '').trim();
+                        const rawPart = String(event.text ?? '').trim();
+                        const part = event.isFinal ? correctWorkTerms(rawPart) : rawPart;
                         if (event.isFinal && part) {
                           speechFinalTextRef.current = [speechFinalTextRef.current, part].filter(Boolean).join(' ');
                         }
