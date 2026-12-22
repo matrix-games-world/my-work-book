@@ -1066,12 +1066,12 @@ jobs:
               anchor = "import com.matrixgamesworld.myworkbook.OnlineSpeechPlugin;"
               if anchor not in code:
                   raise SystemExit("OnlineSpeechPlugin import missing in MainActivity")
-              code = code.replace(anchor, anchor + "\\n" + import_line, 1)
+              code = code.replace(anchor, anchor + "\n" + import_line, 1)
           if "registerPlugin(NativeToastPlugin.class);" not in code:
               anchor = "registerPlugin(OnlineSpeechPlugin.class);"
               if anchor not in code:
                   raise SystemExit("OnlineSpeechPlugin registration missing")
-              code = code.replace(anchor, anchor + "\\n        registerPlugin(NativeToastPlugin.class);", 1)
+              code = code.replace(anchor, anchor + "\n        registerPlugin(NativeToastPlugin.class);", 1)
           main.write_text(code)
           PY
 
