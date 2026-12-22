@@ -54,6 +54,7 @@ interface NoteEditorProps {
   onDuplicate: (note: NoteItem) => void;
   onDelete: (noteId: string) => void;
   onBack: (latestNote: NoteItem) => void;
+  onShowSaveToast: () => void;
 }
 
 export const NoteEditor: React.FC<NoteEditorProps> = ({
@@ -65,6 +66,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
   onDuplicate,
   onDelete,
   onBack,
+  onShowSaveToast,
 }) => {
   const [draft, setDraft] = useState<NoteItem>(note);
   const [showMenu, setShowMenu] = useState(false);
@@ -132,6 +134,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       window.clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
+    onShowSaveToast();
     onBack(draftRef.current);
   };
 
@@ -394,6 +397,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
                 saveTimerRef.current = null;
               }
               onSave({ ...draftRef.current, updatedAtMs: Date.now() });
+              onShowSaveToast();
             }}
             className="min-h-[38px] px-3 rounded-xl bg-teal-700 text-white text-xs font-bold inline-flex items-center gap-1.5"
             aria-label="Save"
