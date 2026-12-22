@@ -261,18 +261,7 @@ export default function App() {
         const remoteIds = new Set(remoteNotes.map((n) => n.id));
         const localOnly = localNotes.filter((n) => !remoteIds.has(n.id));
         setNotes((current) => mergeNotes(current, remoteNotes));
-        if (localOnly.length && navigator.onLine) {
-          void (async () => {
-            for (const localNote of localOnly) {
-              try {
-                await createNoteRemote(uid, { ...localNote, ownerId: uid });
-                createdRemoteIdsRef.current.add(localNote.id);
-              } catch {
-                setSyncError('النوتة محفوظة على الجهاز، وسيُعاد رفعها عند اتصال الإنترنت.');
-              }
-            }
-          })();
-        }
+
       },
       (err) => {
         setSyncError(
@@ -296,13 +285,16 @@ export default function App() {
         const localNotes = loadLocalNotes();
         const remoteNotes = await fetchUserNotesRemote(user.uid);
         const remoteById = new Map(remoteNotes.map((note) => [note.id, note]));
+        let uploadedChanges = false;
         for (const localNote of localNotes) {
           if (!active) return;
           const remoteNote = remoteById.get(localNote.id);
           if (!remoteNote) {
             await createNoteRemote(user.uid, { ...localNote, ownerId: user.uid });
+            uploadedChanges = true;
           } else if (localNote.updatedAtMs > remoteNote.updatedAtMs + 1500) {
             await updateNoteContentRemote(user.uid, { ...localNote, ownerId: user.uid });
+            uploadedChanges = true;
           }
           createdRemoteIdsRef.current.add(localNote.id);
         }
@@ -313,6 +305,7 @@ export default function App() {
         saveLocalNotes(merged);
         setSyncError(null);
         setSaveStatus('saved');
+        if (uploadedChanges) showCloudSaveToast();
       } catch {
         if (active) setSyncError('النوتات محفوظة على الجهاز، وسيُعاد رفعها عند عودة الاتصال.');
       }
