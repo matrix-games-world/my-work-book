@@ -52,6 +52,14 @@ service cloud.firestore {
       return val is string && val in ['right', 'center', 'left'];
     }
 
+    function isValidPaperStyle(val) {
+      return val is string && val in ['plain', 'ruled', 'classic', 'grid', 'dots', 'modern', 'wide', 'soft', 'double', 'margin', 'ledger'];
+    }
+
+    function isValidCoverStyle(val) {
+      return val is string && val in ['none', 'sea', 'forest', 'space', 'sunrise', 'mist'];
+    }
+
     function isValidTableRowSample(rows) {
       return rows is list && rows.size() <= 30 && (
         rows.size() == 0 || (
@@ -109,6 +117,8 @@ service cloud.firestore {
         isValidFont(data.fontFamily) &&
         isValidFontSize(data.fontSize) &&
         isValidAlign(data.textAlign) &&
+        isValidPaperStyle(data.paperStyle) &&
+        isValidCoverStyle(data.coverStyle) &&
         data.category is string && data.category.size() <= 40 &&
         data.isPinned is bool &&
         data.isArchived is bool &&
@@ -140,7 +150,7 @@ service cloud.firestore {
         userId == request.auth.uid &&
         incoming().keys().hasAll([
           'ownerId', 'title', 'contentHtml', 'plainText', 'color', 'textColor',
-          'fontFamily', 'fontSize', 'textAlign', 'category', 'isPinned',
+          'fontFamily', 'fontSize', 'textAlign', 'paperStyle', 'coverStyle', 'category', 'isPinned',
           'isArchived', 'hasTable', 'tables', 'checklists', 'createdAt', 'updatedAt'
         ]) &&
         incoming().keys().hasOnly([
@@ -165,7 +175,7 @@ service cloud.firestore {
           // Action: Edit note content, tables, checklists, and style
           incoming().diff(existing()).affectedKeys().hasOnly([
             'title', 'contentHtml', 'plainText', 'color', 'textColor',
-            'fontFamily', 'fontSize', 'textAlign', 'category', 'hasTable',
+            'fontFamily', 'fontSize', 'textAlign', 'paperStyle', 'coverStyle', 'category', 'hasTable',
             'tables', 'checklists', 'updatedAt'
           ]) ||
           // Action: Toggle pin
