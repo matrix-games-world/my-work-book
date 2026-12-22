@@ -4,6 +4,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 interface OfflineSpeechPlugin {
   startRecognition(): Promise<void>;
   stopRecognition(): Promise<void>;
+  getModelStatus(): Promise<{ downloaded: boolean }>;
   addListener(eventName: 'speechResult', listener: (event: { text?: string; isPartial?: boolean; isFinal?: boolean; error?: string }) => void): Promise<{ remove: () => Promise<void> }>;
 }
 const OfflineSpeech = registerPlugin<OfflineSpeechPlugin>('OfflineSpeech');
@@ -41,14 +42,10 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
   const [showAccents, setShowAccents] = useState(false);
   const [isCalculated, setIsCalculated] = useState(false);
   const [listeningRowId, setListeningRowId] = useState<string | null>(null);
-  const [onlineListeningRowId, setOnlineListeningRowId] = useState<string | null>(null);
   const [voiceError, setVoiceError] = useState('');
   const speechBaseTextRef = useRef('');
   const speechFinalTextRef = useRef('');
   const speechListenerRef = useRef<{ remove: () => Promise<void> } | null>(null);
-  const onlineSpeechListenerRef = useRef<{ remove: () => Promise<void> } | null>(null);
-  const onlineSpeechBaseTextRef = useRef('');
-  const onlineSpeechFinalTextRef = useRef('');
 
   const accent = TABLE_ACCENT_MAP[table.accent] ?? TABLE_ACCENT_MAP.teal;
   const grandPrice = computeTableGrandPrice(table);
@@ -297,27 +294,30 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
                   ref={(element) => {
                     if (element) {
                       element.style.height = 'auto';
-                      element.style.height = `${element.scrollHeight}px`;
+                      element.style.height = `${element.scrollHeight}$px`;
                     }
                   }}
                   value={row.job}
                   onChange={(e) => {
                     updateRow(row.id, 'job', e.target.value);
                     e.target.style.height = 'auto';
-                    e.target.style.height = `${e.target.scrollHeight}px`;
+                    e.target.style.height = `${e.target.scrollHeight}$px`;
                   }}
-                  placeholder={`شغل ${idx + 1}`}
-                  aria-label={`${table.col1Label || 'الشغل'} ${idx + 1}`}
-                  className="w-full min-w-0 resize-none overflow-y-hidden bg-transparent text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none leading-snug py-1 px-0.5 whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
+                  placeholder={`شغل ${idx + 1}$`}
+                  aria-label={`${table.col1Label || 'الشغل'}$ ${idx + 1}$`}
+                  className="flex-1 min-w-0 w-0 resize-none overflow-y-hidden bg-transparent text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none leading-snug py-1 px-0.5 whitespace-pre-wrap break-words [overflow-wrap:break-word] [word-break:normal]"
                 />
                 <button
                   type="button"
-                  aria-label={listeningRowId === row.id ? 'إيقاف التسجيل الصوتي' : 'إملاء اسم الشغل بالصوت'}
-                  title={listeningRowId === row.id ? 'إيقاف التسجيل' : 'اتكلم لإدخال الشغل'}
+                  aria-label={listeningRowId === row.id ? 'إيقاف المايك' : 'تشغيل المايك'}
+                  title={listeningRowId === row.id ? 'إيقاف التسجيل' : 'إملاء الشغل بالصوت'}
                   onClick={async () => {
                     setVoiceError('');
                     if (listeningRowId === row.id) {
-                      try { await OfflineSpeech.stopRecognition(); } catch {}
+                      await Promise.all([
+                        OfflineSpeech.stopRecognition().catch(() => {}),
+                        OnlineSpeech.stopRecognition().catch(() => {}),
+                      ]);
                       if (speechListenerRef.current) {
                         await speechListenerRef.current.remove().catch(() => {});
                         speechListenerRef.current = null;
@@ -325,48 +325,56 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
                       setListeningRowId(null);
                       return;
                     }
-
                     if (!Capacitor.isNativePlatform()) {
-                      setVoiceError('المايك الخاص بدون إنترنت متاح داخل تطبيق Android بعد تنزيل المحرك.');
+                      setVoiceError('المايك الصوتي متاح من داخل تطبيق أندرويد.');
                       return;
                     }
-
                     try {
-                      if (listeningRowId) {
-                        await OfflineSpeech.stopRecognition().catch(() => {});
-                        setListeningRowId(null);
-                      }
+                      await Promise.all([
+                        OfflineSpeech.stopRecognition().catch(() => {}),
+                        OnlineSpeech.stopRecognition().catch(() => {}),
+                      ]);
                       if (speechListenerRef.current) {
                         await speechListenerRef.current.remove().catch(() => {});
                         speechListenerRef.current = null;
                       }
+                      const modelStatus = await OfflineSpeech.getModelStatus();
+                      const useOffline = modelStatus.downloaded === true;
+                      if (!useOffline && !navigator.onLine) {
+                        setVoiceError('محرك الأوفلاين غير محمّل ولا يوجد اتصال بالإنترنت. اتصل بالإنترنت أو حمّل المحرك أولًا.');
+                        return;
+                      }
                       speechBaseTextRef.current = table.rows.find((r) => r.id === row.id)?.job ?? '';
                       speechFinalTextRef.current = '';
-                      const listener = await OfflineSpeech.addListener('speechResult', (event) => {
+                      const addResult = (event: { text?: string; isPartial?: boolean; isFinal?: boolean; error?: string }) => {
                         if (event.error) {
                           setVoiceError(event.error);
                           setListeningRowId(null);
                           return;
                         }
-                        const finalPart = String(event.text ?? '').trim();
-                        if (event.isFinal && finalPart) {
-                          speechFinalTextRef.current = [speechFinalTextRef.current, finalPart].filter(Boolean).join(' ');
+                        const part = String(event.text ?? '').trim();
+                        if (event.isFinal && part) {
+                          speechFinalTextRef.current = [speechFinalTextRef.current, part].filter(Boolean).join(' ');
                         }
-                        const visibleSpeech = [speechFinalTextRef.current, event.isPartial ? finalPart : ''].filter(Boolean).join(' ');
-                        const combined = [speechBaseTextRef.current, visibleSpeech].filter(Boolean).join(' ').trim();
+                        const visible = [speechFinalTextRef.current, event.isPartial ? part : ''].filter(Boolean).join(' ');
+                        const combined = [speechBaseTextRef.current, visible].filter(Boolean).join(' ').trim();
                         if (combined) updateRow(row.id, 'job', combined);
-                      });
+                      };
+                      const listener = useOffline
+                        ? await OfflineSpeech.addListener('speechResult', addResult)
+                        : await OnlineSpeech.addListener('onlineSpeechResult', addResult);
                       speechListenerRef.current = listener;
-                      await OfflineSpeech.startRecognition();
+                      if (useOffline) await OfflineSpeech.startRecognition();
+                      else await OnlineSpeech.startRecognition();
                       setListeningRowId(row.id);
                     } catch (error: any) {
                       const message = String(error?.message ?? error ?? '');
                       setVoiceError(
-                        message === 'permission'
+                        message === 'permission' || /permission/i.test(message)
                           ? 'اسمح للتطبيق باستخدام الميكروفون من إعدادات الهاتف.'
                           : /model|download|offline/i.test(message)
-                            ? 'حمّل محرك المايك الأوفلاين من القائمة الجانبية أولًا.'
-                            : message || 'تعذر تشغيل المايك الخاص بالتطبيق.'
+                            ? 'محرك الأوفلاين غير جاهز. حمّله من القائمة الجانبية أو اتصل بالإنترنت.'
+                            : 'تعذر تشغيل المايك. تأكد من اتصال الإنترنت أو من تفعيل خدمة التعرف على الكلام في الهاتف.'
                       );
                       if (speechListenerRef.current) {
                         await speechListenerRef.current.remove().catch(() => {});
@@ -375,80 +383,9 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
                       setListeningRowId(null);
                     }
                   }}
-                  className={`shrink-0 w-8 h-8 inline-flex items-center justify-center rounded-full border transition-colors shadow-sm ${listeningRowId === row.id ? 'bg-emerald-500 border-emerald-600 text-white animate-pulse' : 'bg-white border-stone-300 text-stone-500 dark:bg-stone-800 dark:border-stone-600 dark:text-white hover:border-emerald-500'}`}
+                  className={`shrink-0 w-6 h-6 min-w-6 inline-flex items-center justify-center rounded-full border transition-colors ${listeningRowId === row.id ? 'bg-emerald-500 border-emerald-600 text-white animate-pulse' : 'bg-white border-stone-300 text-stone-500 dark:bg-stone-800 dark:border-stone-600 dark:text-white hover:border-emerald-500'}$`}
                 >
-                  {listeningRowId === row.id ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                </button>
-                <button
-                  type="button"
-                  aria-label={onlineListeningRowId === row.id ? 'إيقاف المايك الأونلاين' : 'تشغيل المايك الأونلاين'}
-                  title={onlineListeningRowId === row.id ? 'إيقاف المايك الأونلاين' : 'مايك أونلاين بالإنترنت'}
-                  onClick={async () => {
-                    setVoiceError('');
-                    if (onlineListeningRowId === row.id) {
-                      try { await OnlineSpeech.stopRecognition(); } catch {}
-                      if (onlineSpeechListenerRef.current) {
-                        await onlineSpeechListenerRef.current.remove().catch(() => {});
-                        onlineSpeechListenerRef.current = null;
-                      }
-                      setOnlineListeningRowId(null);
-                      return;
-                    }
-                    if (!Capacitor.isNativePlatform()) {
-                      setVoiceError('المايك الأونلاين متاح من تطبيق Android فقط.');
-                      return;
-                    }
-                    try {
-                      if (listeningRowId) {
-                        await OfflineSpeech.stopRecognition().catch(() => {});
-                        setListeningRowId(null);
-                        if (speechListenerRef.current) {
-                          await speechListenerRef.current.remove().catch(() => {});
-                          speechListenerRef.current = null;
-                        }
-                      }
-                      if (onlineListeningRowId) {
-                        await OnlineSpeech.stopRecognition().catch(() => {});
-                        setOnlineListeningRowId(null);
-                      }
-                      if (onlineSpeechListenerRef.current) {
-                        await onlineSpeechListenerRef.current.remove().catch(() => {});
-                        onlineSpeechListenerRef.current = null;
-                      }
-                      onlineSpeechBaseTextRef.current = table.rows.find((r) => r.id === row.id)?.job ?? '';
-                      onlineSpeechFinalTextRef.current = '';
-                      const listener = await OnlineSpeech.addListener('onlineSpeechResult', (event) => {
-                        if (event.error) {
-                          setVoiceError(event.error);
-                          setOnlineListeningRowId(null);
-                          return;
-                        }
-                        const part = String(event.text ?? '').trim();
-                        if (event.isFinal && part) {
-                          onlineSpeechFinalTextRef.current = [onlineSpeechFinalTextRef.current, part].filter(Boolean).join(' ');
-                        }
-                        const visible = [onlineSpeechFinalTextRef.current, event.isPartial ? part : ''].filter(Boolean).join(' ');
-                        const combined = [onlineSpeechBaseTextRef.current, visible].filter(Boolean).join(' ').trim();
-                        if (combined) updateRow(row.id, 'job', combined);
-                      });
-                      onlineSpeechListenerRef.current = listener;
-                      await OnlineSpeech.startRecognition();
-                      setOnlineListeningRowId(row.id);
-                    } catch (error: any) {
-                      const message = String(error?.message ?? error ?? '');
-                      setVoiceError(message === 'permission'
-                        ? 'اسمح للتطبيق باستخدام الميكروفون من إعدادات الهاتف.'
-                        : message || 'تعذر تشغيل المايك الأونلاين. تأكد من الإنترنت وخدمة التعرف على الكلام.');
-                      if (onlineSpeechListenerRef.current) {
-                        await onlineSpeechListenerRef.current.remove().catch(() => {});
-                        onlineSpeechListenerRef.current = null;
-                      }
-                      setOnlineListeningRowId(null);
-                    }
-                  }}
-                  className={`shrink-0 w-8 h-8 inline-flex items-center justify-center rounded-full border transition-colors shadow-sm ${onlineListeningRowId === row.id ? 'bg-sky-600 border-sky-700 text-white animate-pulse' : 'bg-sky-50 border-sky-300 text-sky-700 dark:bg-sky-950 dark:border-sky-700 dark:text-sky-300 hover:border-sky-500'}`}
-                >
-                  {onlineListeningRowId === row.id ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                  {listeningRowId === row.id ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
                 </button>
                 {table.rows.length > 1 && (
                   <button
