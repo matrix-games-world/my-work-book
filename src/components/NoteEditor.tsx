@@ -98,14 +98,24 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
     }));
   }, [note.isPinned, note.isArchived]);
 
-  // Cleanup pending debounce timer
+  // Flush the latest draft when the editor closes or the app is backgrounded.
   useEffect(() => {
-    return () => {
+    const flushDraft = () => {
       if (saveTimerRef.current) {
         window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
       }
+      onSave(draftRef.current);
     };
-  }, []);
+    const onVisibilityChange = () => { if (document.visibilityState === 'hidden') flushDraft(); };
+    window.addEventListener('pagehide', flushDraft);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', flushDraft);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    };
+  }, [onSave]);
 
   const scheduleSave = (next: NoteItem) => {
     setDraft(next);
@@ -374,7 +384,24 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center gap-0.5 shrink-0 relative">
+        <div className="flex items-center gap-1 shrink-0 relative">
+
+          <button
+            type="button"
+            onClick={() => {
+              if (saveTimerRef.current) {
+                window.clearTimeout(saveTimerRef.current);
+                saveTimerRef.current = null;
+              }
+              onSave({ ...draftRef.current, updatedAtMs: Date.now() });
+            }}
+            className="min-h-[38px] px-3 rounded-xl bg-teal-700 text-white text-xs font-bold inline-flex items-center gap-1.5"
+            aria-label="Save"
+          >
+            <Check className="w-4 h-4" />
+            <span>Save</span>
+          </button>
+
           <button
             type="button"
             onClick={() => onTogglePin(draft)}
