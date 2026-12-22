@@ -79,15 +79,14 @@ export function computeTableTotal(table: NoteTable): number {
   return table.rows.reduce((sum, row) => sum + parseArabicNumber(row.count), 0);
 }
 
-export function computeRowSubtotal(row: { count: string; price: string }): number {
+export function computeRowSubtotal(row: { count: string; price: string }, priceUnit: 'piastre' | 'pound' = 'piastre'): number {
   const qty = parseArabicNumber(row.count);
   const unitPrice = parseArabicNumber(row.price);
-  // Unit prices are entered in Egyptian piastres; return the row amount in pounds.
-  return (qty * unitPrice) / 100;
+  return (qty * unitPrice) / (priceUnit === 'piastre' ? 100 : 1);
 }
 
 export function computeTableGrandPrice(table: NoteTable): number {
-  return table.rows.reduce((sum, row) => sum + computeRowSubtotal(row), 0);
+  return table.rows.reduce((sum, row) => sum + computeRowSubtotal(row, table.priceUnit ?? 'piastre'), 0);
 }
 
 const VALID_COLORS = new Set<string>(NOTE_COLORS.map((c) => c.id));
@@ -103,8 +102,9 @@ export function createDefaultTable(accent: TableAccentId = 'teal'): NoteTable {
     title: 'جدول الشغل',
     col1Label: 'الشغل',
     col2Label: 'العدد',
-    col3Label: 'السعر (قرش)',
+    col3Label: 'السعر',
     showTotal: false,
+    priceUnit: 'piastre',
     accent,
     rows: [
       { id: generateSafeId('row'), job: '', count: '', price: '' },
@@ -120,8 +120,9 @@ export function sanitizeTables(tables: NoteTable[]): NoteTable[] {
     title: String(table.title ?? '').slice(0, LIMITS.TABLE_TITLE_MAX),
     col1Label: (String(table.col1Label ?? '').trim() || 'الشغل').slice(0, LIMITS.TABLE_COL_LABEL_MAX),
     col2Label: (String(table.col2Label ?? '').trim() || 'العدد').slice(0, LIMITS.TABLE_COL_LABEL_MAX),
-    col3Label: (String(table.col3Label ?? '').trim() || 'السعر (قرش)').slice(0, LIMITS.TABLE_COL_LABEL_MAX),
+    col3Label: (String(table.col3Label ?? '').trim().replace(/\s*\(قرش\)\s*$/, '') || 'السعر').slice(0, LIMITS.TABLE_COL_LABEL_MAX),
     showTotal: Boolean(table.showTotal),
+    priceUnit: table.priceUnit === 'pound' ? 'pound' : 'piastre',
     accent: VALID_ACCENTS.has(table.accent) ? table.accent : 'teal',
     rows: (Array.isArray(table.rows) ? table.rows : []).slice(0, LIMITS.TABLE_ROWS_MAX).map((row) => ({
       id: ID_PATTERN.test(row.id) ? row.id.slice(0, LIMITS.ID_MAX) : generateSafeId('row'),
