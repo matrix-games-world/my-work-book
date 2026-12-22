@@ -294,17 +294,17 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
                   ref={(element) => {
                     if (element) {
                       element.style.height = 'auto';
-                      element.style.height = `${element.scrollHeight}$px`;
+                      element.style.height = `${element.scrollHeight}px`;
                     }
                   }}
                   value={row.job}
                   onChange={(e) => {
                     updateRow(row.id, 'job', e.target.value);
                     e.target.style.height = 'auto';
-                    e.target.style.height = `${e.target.scrollHeight}$px`;
+                    e.target.style.height = `${e.target.scrollHeight}px`;
                   }}
-                  placeholder={`شغل ${idx + 1}$`}
-                  aria-label={`${table.col1Label || 'الشغل'}$ ${idx + 1}$`}
+                  placeholder={`شغل ${idx + 1}`}
+                  aria-label={`${table.col1Label || 'الشغل'} ${idx + 1}`}
                   className="flex-1 min-w-0 w-0 resize-none overflow-y-hidden bg-transparent text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none leading-snug py-1 px-0.5 whitespace-pre-wrap break-words [overflow-wrap:break-word] [word-break:normal]"
                 />
                 <button
@@ -383,7 +383,7 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
                       setListeningRowId(null);
                     }
                   }}
-                  className={`shrink-0 w-6 h-6 min-w-6 inline-flex items-center justify-center rounded-full border transition-colors ${listeningRowId === row.id ? 'bg-emerald-500 border-emerald-600 text-white animate-pulse' : 'bg-white border-stone-300 text-stone-500 dark:bg-stone-800 dark:border-stone-600 dark:text-white hover:border-emerald-500'}$`}
+                  className={`shrink-0 w-6 h-6 min-w-6 inline-flex items-center justify-center rounded-full border transition-colors ${listeningRowId === row.id ? 'bg-emerald-500 border-emerald-600 text-white animate-pulse' : 'bg-white border-stone-300 text-stone-500 dark:bg-stone-800 dark:border-stone-600 dark:text-white hover:border-emerald-500'}`}
                 >
                   {listeningRowId === row.id ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
                 </button>
