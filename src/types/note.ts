@@ -50,6 +50,7 @@ export interface NoteTable {
   col2Label: string;
   col3Label: string;
   showTotal: boolean;
+  priceUnit?: 'piastre' | 'pound';
   accent: TableAccentId;
   rows: NoteTableRow[];
 }
