@@ -71,7 +71,7 @@ const correctWorkTerms = (value: string): string =>
     }
     return best && bestDistance === 1 && !tied ? best : word;
   });
-import { Calculator, Mic, MicOff, Minus, Palette, Plus, Trash2, X } from 'lucide-react';
+import { Calculator, ChevronDown, Mic, MicOff, Minus, Palette, Plus, Trash2, X } from 'lucide-react';
 import { LIMITS, TABLE_ACCENT_MAP, TABLE_ACCENTS } from '../constants/theme';
 import type { NoteTable, TableAccentId } from '../types/note';
 import {
@@ -96,6 +96,7 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
   compact = false,
 }) => {
   const [showAccents, setShowAccents] = useState(false);
+  const [showPriceUnitMenu, setShowPriceUnitMenu] = useState(false);
   const [isCalculated, setIsCalculated] = useState(false);
   const [listeningRowId, setListeningRowId] = useState<string | null>(null);
   const [voiceError, setVoiceError] = useState('');
@@ -130,7 +131,7 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
             {table.col2Label || 'العدد'}
           </div>
           <div className="px-1.5 py-1.5 truncate text-center">
-            {table.col3Label === 'السعر' ? 'السعر (قرش)' : (table.col3Label || 'السعر (قرش)')}
+            {table.col3Label === 'السعر (قرش)' ? 'السعر' : (table.col3Label || 'السعر')}
           </div>
         </div>
         <div className="divide-y divide-stone-200/80 dark:divide-stone-800">
@@ -315,26 +316,33 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
             className="w-full min-w-0 bg-transparent text-center text-sm font-bold text-white placeholder:text-white/70 focus:outline-none"
           />
         </div>
-        <div className="px-1 py-2.5 min-w-0">
-          <input
-            type="text"
-            value={table.col3Label === 'السعر' ? 'السعر (قرش)' : (table.col3Label || 'السعر (قرش)')}
-            onChange={(e) =>
-              updateField('col3Label', e.target.value.slice(0, LIMITS.TABLE_COL_LABEL_MAX))
-            }
-            placeholder="السعر (قرش)"
-            aria-label="عنوان العمود الثالث"
-            className="w-full min-w-0 bg-transparent text-center text-sm font-bold text-white placeholder:text-white/70 focus:outline-none"
-          />
-        </div>
-      </div>
+        <div className="relative px-1 py-1.5 min-w-0 flex flex-col items-center justify-center gap-0.5">
+          <input type="text" value={table.col3Label === "السعر (قرش)" ? "السعر" : (table.col3Label || "السعر")}
+            onChange={(e) => updateField('col3Label', e.target.value.slice(0, LIMITS.TABLE_COL_LABEL_MAX))}
+            placeholder="السعر" aria-label="عنوان العمود الثالث"
+            className="w-full min-w-0 bg-transparent text-center text-sm font-bold text-white placeholder:text-white/70 focus:outline-none" />
+          <button type="button" onClick={() => setShowPriceUnitMenu((v) => !v)} className="inline-flex items-center gap-0.5 rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+            {(table.priceUnit ?? 'piastre') === 'pound' ? 'جنيه' : 'قرش'} <ChevronDown className="h-3 w-3" />
+          </button>
+          {showPriceUnitMenu && <div className="absolute top-full left-1/2 z-40 mt-1 min-w-[76px] -translate-x-1/2 overflow-hidden rounded-lg bg-white text-stone-800 shadow-xl dark:bg-[#24241f] dark:text-stone-100">
+            {([{value:'pound',label:'جنيه'},{value:'piastre',label:'قرش'}] as const).map((option) => <button key={option.value} type="button" onClick={() => {
+              const current = table.priceUnit ?? 'piastre';
+              if (current !== option.value) {
+                const factor = option.value === 'pound' ? 0.01 : 100;
+                updateField('rows', table.rows.map((row) => ({...row, price: row.price.trim() ? formatNumber(parseArabicNumber(row.price) * factor) : ''})));
+                updateField('priceUnit', option.value); setIsCalculated(false);
+              }
+              setShowPriceUnitMenu(false);
+            }} className="block w-full px-3 py-2 text-center text-xs font-semibold hover:bg-stone-100 dark:hover:bg-stone-700">{option.label}</button>)}
+          </div>}
+        </div>      </div>
 
-      <div className="px-3 py-1.5 text-center text-[11px] font-medium text-stone-500 dark:text-stone-400 bg-stone-50/60 dark:bg-[#20201C] border-b border-stone-200/70 dark:border-stone-800">اكتب سعر القطعة بالقروش، والإجمالي سيظهر بالجنيه بعد الضغط على «احسب إجمالي».</div>
+      <div className="px-3 py-1.5 text-center text-[11px] font-medium text-stone-500 dark:text-stone-400 bg-stone-50/60 dark:bg-[#20201C] border-b border-stone-200/70 dark:border-stone-800">اكتب سعر القطعة بـ{(table.priceUnit ?? 'piastre') === 'pound' ? 'الجنيه' : 'القرش'}، والإجمالي سيظهر بالجنيه بعد الضغط على «احسب إجمالي».</div>
 
       {/* Rows — wraps cleanly with zero horizontal overflow */}
       <div className="divide-y divide-stone-200 dark:divide-stone-800 min-h-[180px] flex flex-col">
         {table.rows.map((row, idx) => {
-          const rowSubtotal = computeRowSubtotal(row);
+          const rowSubtotal = computeRowSubtotal(row, table.priceUnit ?? 'piastre');
           const hasAnyInput =
             row.job.trim() !== '' || row.count.trim() !== '' || row.price.trim() !== '';
 
@@ -492,7 +500,7 @@ export const SquareWorkTable: React.FC<SquareWorkTableProps> = ({
                   inputMode="decimal"
                   value={row.price}
                   onChange={(e) => updateRow(row.id, 'price', e.target.value)}
-                  placeholder="قرش"
+                  placeholder={(table.priceUnit ?? 'piastre') === 'pound' ? 'جنيه' : 'قرش'}
                   aria-label={`${table.col3Label === 'السعر' ? 'السعر (قرش)' : (table.col3Label || 'السعر (قرش)')} ${idx + 1}`}
                   className="w-full min-w-0 bg-transparent text-center text-sm font-bold tabular-nums text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none py-0.5"
                 />
