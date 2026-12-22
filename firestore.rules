@@ -79,7 +79,8 @@ service cloud.firestore {
         tables.size() == 0 || (
           tables[0] is map &&
           tables[0].keys().hasAll(['id', 'title', 'col1Label', 'col2Label', 'col3Label', 'showTotal', 'accent', 'rows']) &&
-          tables[0].keys().hasOnly(['id', 'title', 'col1Label', 'col2Label', 'col3Label', 'showTotal', 'accent', 'rows']) &&
+          tables[0].keys().hasOnly(['id', 'title', 'col1Label', 'col2Label', 'col3Label', 'showTotal', 'priceUnit', 'accent', 'rows']) &&
+          (!tables[0].keys().hasAny(['priceUnit']) || tables[0].priceUnit in ['piastre', 'pound']) &&
           isValidId(tables[0].id) &&
           tables[0].title is string && tables[0].title.size() <= 80 &&
           tables[0].col1Label is string && tables[0].col1Label.size() <= 40 &&
@@ -151,7 +152,7 @@ service cloud.firestore {
         incoming().keys().hasAll([
           'ownerId', 'title', 'contentHtml', 'plainText', 'color', 'textColor',
           'fontFamily', 'fontSize', 'textAlign', 'paperStyle', 'coverStyle', 'category', 'isPinned',
-          'isArchived', 'hasTable', 'tables', 'checklists', 'createdAt', 'updatedAt'
+          'paperStyle', 'coverStyle', 'isArchived', 'hasTable', 'tables', 'checklists', 'createdAt', 'updatedAt'
         ]) &&
         incoming().keys().hasOnly([
           'ownerId', 'title', 'contentHtml', 'plainText', 'color', 'textColor',
